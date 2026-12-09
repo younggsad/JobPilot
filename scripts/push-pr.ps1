@@ -118,7 +118,7 @@ Return ONLY a valid JSON object with exactly two string fields:
     Write-Host "`nGemini is analyzing the changes..."
 
     $geminiOutput = & gemini `
-        --prompt $prompt `
+        "--prompt=$prompt" `
         --approval-mode plan `
         --output-format text
 
