@@ -25,7 +25,12 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
             <flux:text class="mt-1">Manage the companies you are interested in.</flux:text>
         </div>
 
-        <flux:button variant="primary" icon="plus">
+        <flux:button
+            :href="route('companies.create')"
+            variant="primary"
+            icon="plus"
+            wire:navigate
+        >
             Add company
         </flux:button>
     </div>

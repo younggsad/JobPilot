@@ -10,6 +10,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('companies', 'pages::companies.index')
         ->name('companies.index');
+
+    Route::livewire('companies/create', 'pages::companies.create')
+        ->name('companies.create');
 });
 
 require __DIR__.'/settings.php';
