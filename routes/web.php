@@ -14,6 +14,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('companies/create', 'pages::companies.create')
         ->name('companies.create');
 
+    Route::livewire('companies/{company}', 'pages::companies.show')
+        ->name('companies.show');
+
     Route::livewire('companies/{company}/edit', 'pages::companies.edit')
         ->name('companies.edit');
 });
