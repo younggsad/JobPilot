@@ -14,4 +14,18 @@ class CompanyPolicy
             ? Response::allow()
             : Response::denyAsNotFound();
     }
+
+    public function view(User $user, Company $company): Response
+    {
+        return $user->id === $company->user_id
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    public function delete(User $user, Company $company): Response
+    {
+        return $user->id === $company->user_id
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
 }
