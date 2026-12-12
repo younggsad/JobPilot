@@ -2,7 +2,6 @@ pre-commit:
   commands:
     pint:
       glob: "*.php"
-      exclude: "*.blade.php"
       run: powershell.exe -NoProfile -Command "php vendor/bin/pint --test {staged_files}"
 
 pre-push:

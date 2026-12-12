@@ -1,11 +1,11 @@
-
 <?php
 
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Layout('layouts.app'), Title('Create Company')] class extends Component {
+new #[Layout('layouts.app'), Title('Create Company')] class extends Component
+{
     public string $name = '';
 
     public string $website = '';
@@ -36,24 +36,13 @@ new #[Layout('layouts.app'), Title('Create Company')] class extends Component {
 <div class="w-full max-w-2xl space-y-6">
     <div>
         <flux:heading size="xl">Add company</flux:heading>
-        <flux:text class="mt-1">
-            Add a company you are interested in.
-        </flux:text>
+        <flux:text class="mt-1"> Add a company you are interested in. </flux:text>
     </div>
 
     <form wire:submit="save" class="space-y-6">
-        <flux:input
-            wire:model="name"
-            label="Company name"
-            placeholder="e.g. Acme Inc."
-            required
-        />
+        <flux:input wire:model="name" label="Company name" placeholder="e.g. Acme Inc." required />
 
-        <flux:input
-            wire:model="website"
-            label="Website"
-            placeholder="https://example.com"
-        />
+        <flux:input wire:model="website" label="Website" placeholder="https://example.com" />
 
         <flux:textarea
             wire:model="description"
@@ -63,17 +52,9 @@ new #[Layout('layouts.app'), Title('Create Company')] class extends Component {
         />
 
         <div class="flex justify-end gap-3">
-            <flux:button
-                :href="route('companies.index')"
-                variant="ghost"
-                wire:navigate
-            >
-                Cancel
-            </flux:button>
+            <flux:button :href="route('companies.index')" variant="ghost" wire:navigate> Cancel </flux:button>
 
-            <flux:button type="submit" variant="primary">
-                Create company
-            </flux:button>
+            <flux:button type="submit" variant="primary"> Create company </flux:button>
         </div>
     </form>
 </div>
