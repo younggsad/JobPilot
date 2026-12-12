@@ -13,6 +13,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('companies/create', 'pages::companies.create')
         ->name('companies.create');
+
+    Route::livewire('companies/{company}/edit', 'pages::companies.edit')
+        ->name('companies.edit');
 });
 
 require __DIR__.'/settings.php';
