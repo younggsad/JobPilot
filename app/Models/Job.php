@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EmploymentType;
+use App\Enums\JobStatus;
+use App\Enums\WorkplaceType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'company_id',
+    'title',
+    'description',
+    'location',
+    'employment_type',
+    'workplace_type',
+    'salary_min',
+    'salary_max',
+    'currency',
+    'status',
+])]
+class Job extends Model
+{
+    protected $table = 'job_listings';
+
+    protected function casts(): array
+    {
+        return [
+            'status' => JobStatus::class,
+            'employment_type' => EmploymentType::class,
+            'workplace_type' => WorkplaceType::class,
+            'salary_min' => 'decimal:2',
+            'salary_max' => 'decimal:2',
+        ];
+    }
+
+    /** @return BelongsTo<Company, $this> */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+}
