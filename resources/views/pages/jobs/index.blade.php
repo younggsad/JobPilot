@@ -1,16 +1,19 @@
 <?php
 
 use App\Models\Job;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new #[Layout('layouts.app'), Title('Jobs')] class extends Component
 {
+    use WithPagination;
+
     #[Computed]
-    public function jobs(): Collection
+    public function jobs(): LengthAwarePaginator
     {
         return Job::query()
             ->whereHas('company', function ($query) {
@@ -18,7 +21,7 @@ new #[Layout('layouts.app'), Title('Jobs')] class extends Component
             })
             ->with('company')
             ->latest()
-            ->get();
+            ->paginate(20);
     }
 }; ?>
 
@@ -78,5 +81,7 @@ new #[Layout('layouts.app'), Title('Jobs')] class extends Component
                 </div>
             @endforeach
         </div>
+
+        {{ $this->jobs->links() }}
     @endif
 </div>
