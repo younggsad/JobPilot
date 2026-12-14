@@ -32,6 +32,14 @@
                 >
                     Companies
                 </flux:sidebar.item>
+                <flux:sidebar.item
+                    icon="briefcase"
+                    :href="route('jobs.index')"
+                    :current="request()->routeIs('jobs.*')"
+                    wire:navigate
+                >
+                    Jobs
+                </flux:sidebar.item>
             </flux:sidebar.group>
         </flux:sidebar.nav>
 

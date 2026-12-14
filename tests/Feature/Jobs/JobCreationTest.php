@@ -1,0 +1,104 @@
+<?php
+
+namespace Tests\Feature\Jobs;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class JobCreationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_can_view_create_job_page(): void
+    {
+        $user = User::factory()->create();
+
+        $user->companies()->create([
+            'name' => 'Acme Corporation',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('jobs.create'))
+            ->assertOk();
+    }
+
+    public function test_guest_cannot_view_create_job_page(): void
+    {
+        $this->get(route('jobs.create'))
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_user_without_companies_cannot_view_create_job_page(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('jobs.create'))
+            ->assertForbidden();
+    }
+
+    public function test_owner_can_create_a_job(): void
+    {
+        $user = User::factory()->create();
+
+        $company = $user->companies()->create([
+            'name' => 'Acme Corporation',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test('pages::jobs.create')
+            ->set('company_id', $company->id)
+            ->set('title', 'Senior PHP Developer')
+            ->set('description', 'Develop backend applications.')
+            ->set('location', 'Warsaw')
+            ->set('employment_type', 'full_time')
+            ->set('workplace_type', 'hybrid')
+            ->set('salary_min', '5000')
+            ->set('salary_max', '7000')
+            ->set('currency', 'EUR')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('jobs.index'));
+
+        $this->assertDatabaseHas('job_listings', [
+            'company_id' => $company->id,
+            'title' => 'Senior PHP Developer',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'hybrid',
+            'salary_min' => '5000.00',
+            'salary_max' => '7000.00',
+            'currency' => 'EUR',
+            'status' => 'draft',
+        ]);
+    }
+
+    public function test_user_cannot_create_job_for_another_users_company(): void
+    {
+        $owner = User::factory()->create();
+        $anotherUser = User::factory()->create();
+
+        $owner->companies()->create([
+            'name' => 'Private Company',
+        ]);
+
+        $anotherCompany = $anotherUser->companies()->create([
+            'name' => 'Another Company',
+        ]);
+
+        Livewire::actingAs($owner)
+            ->test('pages::jobs.create')
+            ->set('company_id', $anotherCompany->id)
+            ->set('title', 'PHP Developer')
+            ->set('description', 'Develop backend applications.')
+            ->set('employment_type', 'full_time')
+            ->set('workplace_type', 'remote')
+            ->call('save')
+            ->assertHasErrors([
+                'company_id',
+            ]);
+
+        $this->assertDatabaseCount('job_listings', 0);
+    }
+}
