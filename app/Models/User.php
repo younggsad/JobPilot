@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,6 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read UserRole $role
  */
 /**
  * @property-read Collection<int, Company> $companies
@@ -50,6 +52,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
         ];
     }
 
@@ -71,5 +74,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function companies(): HasMany
     {
         return $this->hasMany(Company::class);
+    }
+
+    /**
+     * Check the user's role
+     */
+    public function isEmployer(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Employer;
+    }
+
+    public function isEmployee(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Employee;
     }
 }

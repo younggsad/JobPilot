@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -31,11 +32,48 @@ class RegistrationTest extends TestCase
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'role' => 'employee',
         ]);
 
         $response->assertSessionHasNoErrors()
             ->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertAuthenticated();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'test@example.com',
+            'role' => UserRole::Employee->value,
+        ]);
+    }
+
+    public function test_users_can_register_as_employers(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Jane Employer',
+            'email' => 'employer@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'role' => 'employer',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'employer@example.com',
+            'role' => UserRole::Employer->value,
+        ]);
+    }
+
+    public function test_users_cannot_register_with_an_invalid_role(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Invalid User',
+            'email' => 'invalid@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'role' => 'admin',
+        ])->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'invalid@example.com',
+        ]);
     }
 }
