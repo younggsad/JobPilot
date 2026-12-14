@@ -83,13 +83,17 @@ class JobIndexPaginationTest extends TestCase
         ]);
 
         for ($i = 1; $i <= 21; $i++) {
-            $company->jobs()->create([
+            $job = $company->jobs()->create([
                 'title' => "My Job {$i}",
                 'description' => 'My job description.',
                 'employment_type' => 'full_time',
                 'workplace_type' => 'remote',
                 'status' => 'draft',
             ]);
+
+            $job->forceFill([
+                'created_at' => now()->subMinutes($i),
+            ])->saveQuietly();
         }
 
         $anotherCompany->jobs()->create([

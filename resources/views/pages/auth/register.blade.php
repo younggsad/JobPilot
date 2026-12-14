@@ -33,6 +33,47 @@
                 placeholder="email@example.com"
             />
 
+            <!-- Account Type -->
+            <div class="flex flex-col gap-3">
+                <flux:label>Account type</flux:label>
+
+                <div class="flex flex-col gap-3">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+                        <input
+                            type="radio"
+                            name="role"
+                            value="employee"
+                            class="mt-1"
+                            @checked(old('role', 'employee') === 'employee')
+                        />
+
+                        <div>
+                            <div class="font-medium">I'm looking for a job</div>
+                            <div class="text-sm text-zinc-500">Find job opportunities and apply for positions.</div>
+                        </div>
+                    </label>
+
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+                        <input
+                            type="radio"
+                            name="role"
+                            value="employer"
+                            class="mt-1"
+                            @checked(old('role') === 'employer')
+                        />
+
+                        <div>
+                            <div class="font-medium">I'm hiring</div>
+                            <div class="text-sm text-zinc-500">Create company profiles and publish job listings.</div>
+                        </div>
+                    </label>
+                </div>
+
+                @error('role')
+                    <flux:text color="red" size="sm">{{ $message }}</flux:text>
+                @enderror
+            </div>
+
             <!-- Password -->
             <flux:input
                 name="password"
