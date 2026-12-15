@@ -13,7 +13,7 @@ class JobCreationTest extends TestCase
 
     public function test_owner_can_view_create_job_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -32,7 +32,7 @@ class JobCreationTest extends TestCase
 
     public function test_user_without_companies_cannot_view_create_job_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $this->actingAs($user)
             ->get(route('jobs.create'))
@@ -41,7 +41,7 @@ class JobCreationTest extends TestCase
 
     public function test_owner_can_create_a_job(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -76,8 +76,8 @@ class JobCreationTest extends TestCase
 
     public function test_user_cannot_create_job_for_another_users_company(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $owner->companies()->create([
             'name' => 'Private Company',

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -61,4 +62,18 @@ class UserFactory extends Factory
         ]);
     }
     /* @end-chisel-2fa */
+
+    public function employer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Employer,
+        ]);
+    }
+
+    public function employee(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Employee,
+        ]);
+    }
 }

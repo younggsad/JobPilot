@@ -33,7 +33,7 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $input['password'],
         ]);
 
-        $user->role = UserRole::from($input['role'])->value;
+        $user->role = UserRole::from($input['role']);
         $user->save();
 
         return $user;
