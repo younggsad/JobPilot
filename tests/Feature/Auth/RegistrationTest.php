@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Features;
@@ -54,11 +55,22 @@ class RegistrationTest extends TestCase
             'password' => 'password',
             'password_confirmation' => 'password',
             'role' => 'employer',
-        ])->assertSessionHasNoErrors();
+            'company_name' => 'Acme Technologies',
+            'company_website' => 'https://example.com',
+            'description' => 'Software development company.',
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertDatabaseHas('users', [
             'email' => 'employer@example.com',
-            'role' => UserRole::Employer->value,
+            'role' => UserRole::Employee->value,
+        ]);
+
+        $this->assertDatabaseHas('employer_applications', [
+            'company_name' => 'Acme Technologies',
+            'company_website' => 'https://example.com',
+            'description' => 'Software development company.',
+            'status' => EmployerApplicationStatus::Pending->value,
         ]);
     }
 
