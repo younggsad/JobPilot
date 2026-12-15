@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -75,6 +76,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Get the employer applications submitted by the user.
+     *
+     * @return HasMany<EmployerApplication, $this>
+     */
+    public function employerApplications(): HasMany
+    {
+        return $this->hasMany(EmployerApplication::class);
+    }
+
+    /**
      * Check the user's role
      */
     public function isEmployer(): bool
@@ -85,5 +96,19 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isEmployee(): bool
     {
         return $this->getAttribute('role') === UserRole::Employee;
+    }
+
+    /**
+     * Determine whether the user can submit a new employer application.
+     */
+    public function canSubmitEmployerApplication(): bool
+    {
+        return ! $this->isEmployer()
+            && ! $this->employerApplications()
+                ->whereIn('status', [
+                    EmployerApplicationStatus::Pending->value,
+                    EmployerApplicationStatus::Approved->value,
+                ])
+                ->exists();
     }
 }

@@ -8,7 +8,12 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
+        <form
+            method="POST"
+            action="{{ route('register.store') }}"
+            class="flex flex-col gap-6"
+            x-data="{ accountType: @js(old('role', 'employee')) }"
+        >
             @csrf
             <!-- Name -->
             <flux:input
@@ -43,6 +48,7 @@
                             type="radio"
                             name="role"
                             value="employee"
+                            x-model="accountType"
                             class="mt-1"
                             @checked(old('role', 'employee') === 'employee')
                         />
@@ -58,6 +64,7 @@
                             type="radio"
                             name="role"
                             value="employer"
+                            x-model="accountType"
                             class="mt-1"
                             @checked(old('role') === 'employer')
                         />
@@ -72,6 +79,34 @@
                 @error('role')
                     <flux:text color="red" size="sm">{{ $message }}</flux:text>
                 @enderror
+            </div>
+
+            <!-- Company Information -->
+            <div x-show="accountType === 'employer'" x-cloak class="flex flex-col gap-4">
+                <flux:heading size="lg">Company information</flux:heading>
+
+                <flux:input
+                    name="company_name"
+                    label="Company name"
+                    :value="old('company_name')"
+                    type="text"
+                    x-bind:required="accountType === 'employer'"
+                />
+
+                <flux:input
+                    name="company_website"
+                    label="Company website"
+                    :value="old('company_website')"
+                    type="url"
+                    placeholder="https://example.com"
+                />
+
+                <flux:textarea
+                    name="description"
+                    label="Company description"
+                    rows="3"
+                    placeholder="Tell us about your company"
+                >{{ old('description') }}</flux:textarea>
             </div>
 
             <!-- Password -->

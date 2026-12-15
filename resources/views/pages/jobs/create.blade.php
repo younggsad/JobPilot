@@ -13,7 +13,7 @@ use Livewire\Component;
 
 new #[Layout('layouts.app'), Title('Create Job')] class extends Component
 {
-    public int $company_id = 0;
+    public ?int $company_id = null;
 
     public string $title = '';
 
@@ -114,9 +114,11 @@ new #[Layout('layouts.app'), Title('Create Job')] class extends Component
     </div>
 
     <form wire:submit="save" class="space-y-6">
-        <flux:select wire:model="company_id" label="Company" placeholder="Select a company" required>
+        <flux:select wire:model="company_id" label="Company" required>
+            <flux:select.option value="">Select a company...</flux:select.option>
+
             @foreach ($this->companies as $company)
-                <flux:select.option value="{{ $company->id }}"> {{ $company->name }} </flux:select.option>
+                <flux:select.option :value="$company->id"> {{ $company->name }} </flux:select.option>
             @endforeach
         </flux:select>
 
