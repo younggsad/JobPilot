@@ -12,7 +12,7 @@ class JobShowTest extends TestCase
 
     public function test_owner_can_view_job_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -56,8 +56,8 @@ class JobShowTest extends TestCase
 
     public function test_user_cannot_view_another_users_job(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Private Company',

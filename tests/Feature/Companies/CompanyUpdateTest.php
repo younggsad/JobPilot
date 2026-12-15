@@ -13,7 +13,7 @@ class CompanyUpdateTest extends TestCase
 
     public function test_owner_can_view_edit_company_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -38,7 +38,7 @@ class CompanyUpdateTest extends TestCase
 
     public function test_owner_can_update_company(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Old Company Name',
@@ -66,8 +66,8 @@ class CompanyUpdateTest extends TestCase
 
     public function test_user_cannot_view_another_users_company(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Private Company',
@@ -80,8 +80,8 @@ class CompanyUpdateTest extends TestCase
 
     public function test_user_cannot_update_another_users_company(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Private Company',
@@ -100,7 +100,7 @@ class CompanyUpdateTest extends TestCase
 
     public function test_company_name_is_required_when_updating(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',

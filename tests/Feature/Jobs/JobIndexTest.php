@@ -12,7 +12,7 @@ class JobIndexTest extends TestCase
 
     public function test_user_can_view_jobs_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -31,8 +31,8 @@ class JobIndexTest extends TestCase
 
     public function test_user_can_see_only_their_own_jobs(): void
     {
-        $user = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $user = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -69,7 +69,7 @@ class JobIndexTest extends TestCase
 
     public function test_empty_jobs_page_is_accessible(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $user->companies()->create([
             'name' => 'Acme Corporation',

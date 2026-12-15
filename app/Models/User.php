@@ -30,9 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read UserRole $role
- */
-/**
+ * @property UserRole $role
  * @property-read Collection<int, Company> $companies
  */
 #[Fillable(['name', 'email', 'password'])]

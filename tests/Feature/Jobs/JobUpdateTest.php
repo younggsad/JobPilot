@@ -13,7 +13,7 @@ class JobUpdateTest extends TestCase
 
     public function test_owner_can_view_edit_job_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -54,7 +54,7 @@ class JobUpdateTest extends TestCase
 
     public function test_owner_can_update_job(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -97,8 +97,8 @@ class JobUpdateTest extends TestCase
 
     public function test_user_cannot_update_another_users_job(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Private Company',
@@ -124,8 +124,8 @@ class JobUpdateTest extends TestCase
 
     public function test_user_cannot_move_job_to_another_users_company(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Owner Company',

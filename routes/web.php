@@ -5,32 +5,19 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::livewire('dashboard', 'pages::dashboard')
-        ->name('dashboard');
+    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
-    Route::livewire('companies', 'pages::companies.index')
-        ->name('companies.index');
+    Route::middleware('role:employer')->group(function () {
+        Route::livewire('companies', 'pages::companies.index')->name('companies.index');
+        Route::livewire('companies/create', 'pages::companies.create')->name('companies.create');
+        Route::livewire('companies/{company}', 'pages::companies.show')->name('companies.show');
+        Route::livewire('companies/{company}/edit', 'pages::companies.edit')->name('companies.edit');
 
-    Route::livewire('companies/create', 'pages::companies.create')
-        ->name('companies.create');
-
-    Route::livewire('companies/{company}', 'pages::companies.show')
-        ->name('companies.show');
-
-    Route::livewire('companies/{company}/edit', 'pages::companies.edit')
-        ->name('companies.edit');
-
-    Route::livewire('jobs', 'pages::jobs.index')
-        ->name('jobs.index');
-
-    Route::livewire('jobs/create', 'pages::jobs.create')
-        ->name('jobs.create');
-
-    Route::livewire('jobs/{job}', 'pages::jobs.show')
-        ->name('jobs.show');
-
-    Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')
-        ->name('jobs.edit');
+        Route::livewire('jobs', 'pages::jobs.index')->name('jobs.index');
+        Route::livewire('jobs/create', 'pages::jobs.create')->name('jobs.create');
+        Route::livewire('jobs/{job}', 'pages::jobs.show')->name('jobs.show');
+        Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')->name('jobs.edit');
+    });
 });
 
 require __DIR__.'/settings.php';

@@ -12,7 +12,7 @@ class JobIndexPaginationTest extends TestCase
 
     public function test_jobs_page_displays_only_twenty_jobs_per_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -42,7 +42,7 @@ class JobIndexPaginationTest extends TestCase
 
     public function test_user_can_view_second_page_of_jobs(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -71,7 +71,7 @@ class JobIndexPaginationTest extends TestCase
 
     public function test_user_cannot_see_other_users_jobs_on_paginated_pages(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
         $anotherUser = User::factory()->create();
 
         $company = $user->companies()->create([

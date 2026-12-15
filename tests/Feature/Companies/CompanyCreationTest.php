@@ -13,7 +13,7 @@ class CompanyCreationTest extends TestCase
 
     public function test_authenticated_user_can_view_create_company_page(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->employer()->create());
 
         $this->get(route('companies.create'))
             ->assertOk();

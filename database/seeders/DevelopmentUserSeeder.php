@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -24,6 +25,17 @@ class DevelopmentUserSeeder extends Seeder
             'name' => 'Local Developer',
             'password' => 'password',
             'email_verified_at' => now(),
+        ])->save();
+
+        $employer = User::query()->firstOrNew([
+            'email' => 'employer@jobpilot.test',
+        ]);
+
+        $employer->forceFill([
+            'name' => 'Local Employer',
+            'password' => 'password',
+            'email_verified_at' => now(),
+            'role' => UserRole::Employer,
         ])->save();
     }
 }
