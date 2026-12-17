@@ -76,4 +76,11 @@ class UserFactory extends Factory
             'role' => UserRole::Employee,
         ]);
     }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Admin,
+        ]);
+    }
 }

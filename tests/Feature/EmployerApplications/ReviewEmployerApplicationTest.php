@@ -1,0 +1,231 @@
+<?php
+
+namespace Tests\Feature\EmployerApplications;
+
+use App\Actions\EmployerApplication\ReviewEmployerApplication;
+use App\Enums\EmployerApplicationStatus;
+use App\Enums\UserRole;
+use App\Models\User;
+use App\Notifications\EmployerApplicationReviewed;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class ReviewEmployerApplicationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function signInAsAdmin(): User
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin);
+
+        return $admin;
+    }
+
+    public function test_it_approves_an_employer_application(): void
+    {
+        $this->signInAsAdmin();
+
+        Notification::fake();
+
+        $user = User::factory()->employee()->create();
+
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $reviewedApplication = app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Approved,
+        );
+
+        $user->refresh();
+
+        $this->assertSame(
+            EmployerApplicationStatus::Approved,
+            $reviewedApplication->status,
+        );
+
+        $this->assertSame(UserRole::Employer, $user->role);
+        $this->assertNotNull($reviewedApplication->reviewed_at);
+
+        $this->assertDatabaseHas('employer_applications', [
+            'id' => $application->id,
+            'status' => EmployerApplicationStatus::Approved->value,
+        ]);
+
+        Notification::assertSentTo(
+            $user,
+            EmployerApplicationReviewed::class,
+            function (EmployerApplicationReviewed $notification) use ($application, $user): bool {
+                return $notification->applicationId === $application->id
+                    && $notification->companyName === 'Acme Inc.'
+                    && $notification->status === EmployerApplicationStatus::Approved
+                    && $notification->rejectionReason === null
+                    && $notification->via($user) === ['database', 'mail'];
+            }
+        );
+    }
+
+    public function test_it_rejects_an_employer_application_with_a_reason(): void
+    {
+        $this->signInAsAdmin();
+
+        Notification::fake();
+
+        $user = User::factory()->employee()->create();
+
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $reviewedApplication = app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Rejected,
+            'Company information could not be verified.',
+        );
+
+        $this->assertSame(
+            EmployerApplicationStatus::Rejected,
+            $reviewedApplication->status,
+        );
+
+        $this->assertSame(
+            'Company information could not be verified.',
+            $reviewedApplication->rejection_reason,
+        );
+
+        $this->assertSame(UserRole::Employee, $user->fresh()->role);
+        $this->assertNotNull($reviewedApplication->reviewed_at);
+
+        Notification::assertSentTo(
+            $user,
+            EmployerApplicationReviewed::class,
+            function (EmployerApplicationReviewed $notification) use ($application, $user): bool {
+                return $notification->applicationId === $application->id
+                    && $notification->companyName === 'Acme Inc.'
+                    && $notification->status === EmployerApplicationStatus::Rejected
+                    && $notification->rejectionReason === 'Company information could not be verified.'
+                    && $notification->via($user) === ['database', 'mail'];
+            }
+        );
+    }
+
+    public function test_it_does_not_reject_an_application_without_a_reason(): void
+    {
+        $this->signInAsAdmin();
+
+        $user = User::factory()->employee()->create();
+
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Rejected,
+        );
+    }
+
+    public function test_it_does_not_allow_reviewing_an_application_twice(): void
+    {
+        $this->signInAsAdmin();
+
+        Notification::fake();
+
+        $user = User::factory()->employee()->create();
+
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $action = app(ReviewEmployerApplication::class);
+
+        $action->execute($application, EmployerApplicationStatus::Approved);
+
+        try {
+            $action->execute(
+                $application,
+                EmployerApplicationStatus::Rejected,
+                'Rejected.',
+            );
+        } catch (ValidationException) {
+            Notification::assertSentToTimes(
+                $user,
+                EmployerApplicationReviewed::class,
+                1,
+            );
+
+            return;
+        }
+
+        $this->fail('Expected a ValidationException was not thrown.');
+    }
+
+    public function test_it_does_not_allow_pending_as_a_review_result(): void
+    {
+        $this->signInAsAdmin();
+
+        $user = User::factory()->employee()->create();
+
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Pending,
+        );
+    }
+
+    public function test_employee_cannot_review_an_employer_application(): void
+    {
+        $employee = User::factory()->employee()->create();
+
+        $this->actingAs($employee);
+
+        $application = $employee->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $this->expectException(AuthorizationException::class);
+
+        app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Approved,
+        );
+    }
+
+    public function test_employer_cannot_review_an_employer_application(): void
+    {
+        $employer = User::factory()->employer()->create();
+
+        $this->actingAs($employer);
+
+        $application = $employer->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        $this->expectException(AuthorizationException::class);
+
+        app(ReviewEmployerApplication::class)->execute(
+            $application,
+            EmployerApplicationStatus::Approved,
+        );
+    }
+}

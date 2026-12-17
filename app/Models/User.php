@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -88,6 +89,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /**
      * Check the user's role
      */
+    public function isAdmin(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Admin;
+    }
+
     public function isEmployer(): bool
     {
         return $this->getAttribute('role') === UserRole::Employer;
@@ -110,5 +116,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                     EmployerApplicationStatus::Approved->value,
                 ])
                 ->exists();
+    }
+
+    /**
+     * Send the email verification notification.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 }

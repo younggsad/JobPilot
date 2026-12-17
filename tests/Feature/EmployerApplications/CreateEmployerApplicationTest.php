@@ -5,7 +5,9 @@ namespace Tests\Feature\EmployerApplications;
 use App\Actions\EmployerApplication\CreateEmployerApplication;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\User;
+use App\Notifications\EmployerApplicationReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -15,6 +17,8 @@ class CreateEmployerApplicationTest extends TestCase
 
     public function test_it_creates_an_employer_application_with_pending_status(): void
     {
+        Notification::fake();
+
         $user = User::factory()->create();
 
         $application = app(CreateEmployerApplication::class)->execute($user, [
@@ -29,10 +33,22 @@ class CreateEmployerApplicationTest extends TestCase
             'company_name' => 'Acme Inc.',
             'status' => EmployerApplicationStatus::Pending->value,
         ]);
+
+        Notification::assertSentTo(
+            $user,
+            EmployerApplicationReceived::class,
+            function (EmployerApplicationReceived $notification) use ($application, $user): bool {
+                return $notification->applicationId === $application->id
+                    && $notification->companyName === 'Acme Inc.'
+                    && $notification->via($user) === ['database', 'mail'];
+            }
+        );
     }
 
     public function test_it_does_not_allow_a_second_pending_application(): void
     {
+        Notification::fake();
+
         $user = User::factory()->create();
 
         $user->employerApplications()->create([
@@ -40,11 +56,17 @@ class CreateEmployerApplicationTest extends TestCase
             'status' => EmployerApplicationStatus::Pending,
         ]);
 
-        $this->expectException(ValidationException::class);
+        try {
+            app(CreateEmployerApplication::class)->execute($user, [
+                'company_name' => 'Another Company',
+            ]);
+        } catch (ValidationException) {
+            Notification::assertNothingSent();
 
-        app(CreateEmployerApplication::class)->execute($user, [
-            'company_name' => 'Another Company',
-        ]);
+            return;
+        }
+
+        $this->fail('Expected a ValidationException was not thrown.');
     }
 
     public function test_it_does_not_allow_a_new_application_after_approval(): void
@@ -65,6 +87,8 @@ class CreateEmployerApplicationTest extends TestCase
 
     public function test_it_allows_a_new_application_after_rejection(): void
     {
+        Notification::fake();
+
         $user = User::factory()->create();
 
         $user->employerApplications()->create([

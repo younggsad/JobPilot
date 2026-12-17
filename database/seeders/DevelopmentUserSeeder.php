@@ -37,5 +37,16 @@ class DevelopmentUserSeeder extends Seeder
             'email_verified_at' => now(),
             'role' => UserRole::Employer,
         ])->save();
+
+        $admin = User::query()->firstOrNew([
+            'email' => 'admin@jobpilot.test',
+        ]);
+
+        $admin->forceFill([
+            'name' => 'Local Admin',
+            'password' => 'password',
+            'email_verified_at' => now(),
+            'role' => UserRole::Admin,
+        ])->save();
     }
 }
