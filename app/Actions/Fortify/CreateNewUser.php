@@ -26,7 +26,13 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-            'role' => ['required', Rule::enum(UserRole::class)],
+            'role' => [
+                'required',
+                Rule::in([
+                    UserRole::Employee->value,
+                    UserRole::Employer->value,
+                ]),
+            ],
             'company_name' => [
                 Rule::requiredIf($input['role'] === UserRole::Employer->value),
                 'string',

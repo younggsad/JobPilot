@@ -11,6 +11,11 @@
     >
         <flux:sidebar.header>
             <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
+
+            <div class="ms-auto">
+                <livewire:notifications.notification-dropdown />
+            </div>
+
             <flux:sidebar.collapse class="lg:hidden" />
         </flux:sidebar.header>
 
@@ -24,22 +29,46 @@
                 >
                     {{ __('Dashboard') }}
                 </flux:sidebar.item>
-                <flux:sidebar.item
-                    icon="building-office"
-                    :href="route('companies.index')"
-                    :current="request()->routeIs('companies.*')"
-                    wire:navigate
-                >
-                    Companies
-                </flux:sidebar.item>
-                <flux:sidebar.item
-                    icon="briefcase"
-                    :href="route('jobs.index')"
-                    :current="request()->routeIs('jobs.*')"
-                    wire:navigate
-                >
-                    Jobs
-                </flux:sidebar.item>
+
+                @if (auth()->user()->isAdmin())
+                    <flux:sidebar.item
+                        icon="shield-check"
+                        :href="route('admin.employer-applications.index')"
+                        :current="request()->routeIs('admin.employer-applications.*')"
+                        wire:navigate
+                    >
+                        Admin Panel
+                    </flux:sidebar.item>
+                @else
+                    <flux:sidebar.item
+                        icon="clipboard-document-list"
+                        :href="route('employer-applications.index')"
+                        :current="request()->routeIs('employer-applications.*')"
+                        wire:navigate
+                    >
+                        Employer Applications
+                    </flux:sidebar.item>
+
+                    @if (auth()->user()->isEmployer())
+                        <flux:sidebar.item
+                            icon="building-office"
+                            :href="route('companies.index')"
+                            :current="request()->routeIs('companies.*')"
+                            wire:navigate
+                        >
+                            Companies
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item
+                            icon="briefcase"
+                            :href="route('jobs.index')"
+                            :current="request()->routeIs('jobs.*')"
+                            wire:navigate
+                        >
+                            Jobs
+                        </flux:sidebar.item>
+                    @endif
+                @endif
             </flux:sidebar.group>
         </flux:sidebar.nav>
 
@@ -71,6 +100,10 @@
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
         <flux:spacer />
+
+        <div class="me-3">
+            <livewire:notifications.notification-dropdown />
+        </div>
 
         <flux:dropdown position="top" align="end">
             <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />

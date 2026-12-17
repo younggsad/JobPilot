@@ -7,6 +7,31 @@ Route::view('/', 'welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
+    Route::livewire(
+        'employer-applications',
+        'pages::employer-applications.index'
+    )->name('employer-applications.index');
+
+    Route::livewire(
+        'employer-applications/{application}',
+        'pages::employer-applications.show'
+    )->name('employer-applications.show');
+
+    Route::prefix('admin')
+        ->name('admin.')
+        ->middleware('admin')
+        ->group(function () {
+            Route::livewire(
+                'employer-applications',
+                'pages::admin.employer-applications.index'
+            )->name('employer-applications.index');
+
+            Route::livewire(
+                'employer-applications/{application}',
+                'pages::admin.employer-applications.show'
+            )->name('employer-applications.show');
+        });
+
     Route::middleware('role:employer')->group(function () {
         Route::livewire('companies', 'pages::companies.index')->name('companies.index');
         Route::livewire('companies/create', 'pages::companies.create')->name('companies.create');

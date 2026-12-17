@@ -5,6 +5,7 @@ namespace App\Actions\EmployerApplication;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\EmployerApplication;
 use App\Models\User;
+use App\Notifications\EmployerApplicationReceived;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,12 +29,19 @@ class CreateEmployerApplication
                 ]);
             }
 
-            return $user->employerApplications()->create([
+            $application = $user->employerApplications()->create([
                 'company_name' => $data['company_name'],
                 'company_website' => $data['company_website'] ?? null,
                 'description' => $data['description'] ?? null,
                 'status' => EmployerApplicationStatus::Pending,
             ]);
+
+            $user->notify(new EmployerApplicationReceived(
+                applicationId: $application->id,
+                companyName: $application->company_name,
+            ));
+
+            return $application;
         });
     }
 }

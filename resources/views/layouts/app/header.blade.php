@@ -20,6 +20,26 @@
             </flux:navbar.item>
         </flux:navbar>
 
+        @if (auth()->user()->isAdmin())
+            <flux:navbar.item
+                icon="shield-check"
+                :href="route('admin.employer-applications.index')"
+                :current="request()->routeIs('admin.employer-applications.*')"
+                wire:navigate
+            >
+                Admin Panel
+            </flux:navbar.item>
+        @else
+            <flux:navbar.item
+                icon="clipboard-document-list"
+                :href="route('employer-applications.index')"
+                :current="request()->routeIs('employer-applications.*')"
+                wire:navigate
+            >
+                Employer Applications
+            </flux:navbar.item>
+        @endif
+
         <flux:spacer />
 
         <flux:navbar class="me-1.5 space-x-0.5 py-0! rtl:space-x-reverse">
@@ -51,6 +71,8 @@
             </flux:tooltip>
         </flux:navbar>
 
+        <livewire:notifications.notification-dropdown />
+
         <x-desktop-user-menu />
     </flux:header>
 
@@ -75,6 +97,26 @@
                 >
                     {{ __('Dashboard') }}
                 </flux:sidebar.item>
+
+                @if (auth()->user()->isAdmin())
+                    <flux:sidebar.item
+                        icon="shield-check"
+                        :href="route('admin.employer-applications.index')"
+                        :current="request()->routeIs('admin.employer-applications.*')"
+                        wire:navigate
+                    >
+                        Admin Panel
+                    </flux:sidebar.item>
+                @else
+                    <flux:sidebar.item
+                        icon="clipboard-document-list"
+                        :href="route('employer-applications.index')"
+                        :current="request()->routeIs('employer-applications.*')"
+                        wire:navigate
+                    >
+                        Employer Applications
+                    </flux:sidebar.item>
+                @endif
             </flux:sidebar.group>
         </flux:sidebar.nav>
 
