@@ -50,6 +50,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('jobs/{job}', 'pages::jobs.show')->name('jobs.show');
         Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')->name('jobs.edit');
     });
+
+    Route::middleware('role:employee')->group(function () {
+        Route::livewire('applications', 'pages::applications.index')->name('applications.index');
+        Route::livewire('applications/{application}', 'pages::applications.show')->name('applications.show');
+    });
 });
 
 require __DIR__.'/settings.php';

@@ -71,6 +71,15 @@
                         >
                             Jobs
                         </flux:sidebar.item>
+                    @elseif (auth()->user()->isEmployee())
+                        <flux:sidebar.item
+                            icon="document-text"
+                            :href="route('applications.index')"
+                            :current="request()->routeIs('applications.*')"
+                            wire:navigate
+                        >
+                            My Applications
+                        </flux:sidebar.item>
                     @endif
                 @endif
             </flux:sidebar.group>

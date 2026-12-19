@@ -86,6 +86,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(EmployerApplication::class);
     }
 
+    /** @return HasMany<JobApplication, $this> */
+    public function jobApplications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
+    }
+
     /**
      * Check the user's role
      */
