@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\JobStatus;
 use App\Models\Job;
+use Flux\Flux;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -20,6 +22,26 @@ new #[Layout('layouts.app'), Title('Job Details')] class extends Component
         $this->job->load('company');
     }
 
+    public function publish(): void
+    {
+        $this->authorize('publish', $this->job);
+
+        $this->job->update([
+            'status' => JobStatus::Published,
+        ]);
+    }
+
+    public function close(): void
+    {
+        $this->authorize('close', $this->job);
+
+        $this->job->update([
+            'status' => JobStatus::Closed,
+        ]);
+
+        Flux::modal('close-job')->close();
+    }
+
     public function delete(): void
     {
         $this->authorize('delete', $this->job);
@@ -31,10 +53,20 @@ new #[Layout('layouts.app'), Title('Job Details')] class extends Component
 }; ?>
 
 <div class="w-full max-w-3xl space-y-6">
-    <div class="flex items-center justify-between">
-        <flux:button :href="route('jobs.index')" variant="ghost" wire:navigate> Back to jobs </flux:button>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <x-ui.back-link :href="route('jobs.index')">Back to jobs</x-ui.back-link>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            @if ($job->status === JobStatus::Draft)
+                <flux:button variant="primary" icon="check-circle" wire:click="publish"> Publish </flux:button>
+            @endif
+
+            @if ($job->status === JobStatus::Published)
+                <flux:modal.trigger name="close-job">
+                    <flux:button variant="outline"> Close job </flux:button>
+                </flux:modal.trigger>
+            @endif
+
             <flux:modal.trigger name="delete-job">
                 <flux:button variant="danger" icon="trash"> Delete </flux:button>
             </flux:modal.trigger>
@@ -48,63 +80,21 @@ new #[Layout('layouts.app'), Title('Job Details')] class extends Component
     <x-modals.confirm-delete
         name="delete-job"
         title="Delete job?"
-        description="Are you sure you want to delete this job? This action cannot be undone."
+        description="This will permanently delete the job listing. This action cannot be undone."
+        icon="trash"
     >
         <flux:button variant="danger" icon="trash" wire:click="delete"> Delete job </flux:button>
     </x-modals.confirm-delete>
 
-    <div class="space-y-4">
-        <div>
-            <flux:heading size="xl"> {{ $job->title }} </flux:heading>
+    <x-modals.confirm-action
+        name="close-job"
+        title="Close job?"
+        description="This job will no longer be visible in the public careers catalog."
+        icon="x-mark"
+        tone="warning"
+    >
+        <flux:button variant="outline" color="amber" wire:click="close"> Close job </flux:button>
+    </x-modals.confirm-action>
 
-            <flux:text class="mt-1"> {{ $job->company->name }} </flux:text>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-            <flux:badge> {{ str($job->status->value)->replace('_', ' ')->title() }} </flux:badge>
-
-            <flux:badge color="blue"> {{ str($job->employment_type->value)->replace('_', ' ')->title() }} </flux:badge>
-
-            <flux:badge color="green"> {{ str($job->workplace_type->value)->replace('_', ' ')->title() }} </flux:badge>
-        </div>
-
-        <flux:separator />
-
-        <div>
-            <flux:heading size="sm">Description</flux:heading>
-
-            <div class="mt-2 whitespace-pre-line">{{ $job->description }}</div>
-        </div>
-
-        @if ($job->location)
-            <div>
-                <flux:heading size="sm">Location</flux:heading>
-                <flux:text class="mt-1">{{ $job->location }}</flux:text>
-            </div>
-        @endif
-
-        @if ($job->salary_min !== null || $job->salary_max !== null)
-            <div>
-                <flux:heading size="sm">Salary</flux:heading>
-
-                <flux:text class="mt-1">
-                    @if ($job->salary_min !== null && $job->salary_max !== null)
-                        {{ number_format((float) $job->salary_min, 2, '.', ',') }}
-                        –
-                        {{ number_format((float) $job->salary_max, 2, '.', ',') }}
-                    @elseif ($job->salary_min !== null)
-                        From {{ number_format((float) $job->salary_min, 2, '.', ',') }}
-                    @else
-                        Up to {{ number_format((float) $job->salary_max, 2, '.', ',') }}
-                    @endif
-
-                    {{ $job->currency }}
-                </flux:text>
-            </div>
-        @endif
-
-        <flux:separator />
-
-        <flux:text> Created {{ $job->created_at->format('M d, Y') }} </flux:text>
-    </div>
+    <x-jobs.details :job="$job" :show-status="true" />
 </div>

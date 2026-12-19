@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\User;
 
@@ -25,6 +26,18 @@ class JobPolicy
     public function update(User $user, Job $job): bool
     {
         return $this->ownsJob($user, $job);
+    }
+
+    public function publish(User $user, Job $job): bool
+    {
+        return $this->ownsJob($user, $job)
+            && $job->status === JobStatus::Draft;
+    }
+
+    public function close(User $user, Job $job): bool
+    {
+        return $this->ownsJob($user, $job)
+            && $job->status === JobStatus::Published;
     }
 
     public function delete(User $user, Job $job): bool
