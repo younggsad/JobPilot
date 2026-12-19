@@ -1,4 +1,8 @@
 /.phpunit.cache
+/.playwright-mcp/
+/playwright-report/
+/test-results/
+/coverage/
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json
@@ -7,9 +11,9 @@
 /storage/*.key
 /storage/pail
 /vendor
-.env
-.env.backup
-.env.production
+/.env
+/.env.*
+!/.env.example
 .phpactor.json
 .phpunit.result.cache
 Homestead.json

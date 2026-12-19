@@ -30,14 +30,16 @@ class JobPolicy
 
     public function publish(User $user, Job $job): bool
     {
-        return $this->ownsJob($user, $job)
-            && $job->status === JobStatus::Draft;
+        return $user->isEmployer()
+            && $job->status === JobStatus::Draft
+            && $this->ownsJob($user, $job);
     }
 
     public function close(User $user, Job $job): bool
     {
-        return $this->ownsJob($user, $job)
-            && $job->status === JobStatus::Published;
+        return $user->isEmployer()
+            && $job->status === JobStatus::Published
+            && $this->ownsJob($user, $job);
     }
 
     public function delete(User $user, Job $job): bool

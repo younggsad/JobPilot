@@ -1,10 +1,20 @@
 <?php
 
+use App\Models\User;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component
 {
+    private function currentUser(): User
+    {
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+
     /**
      * Get the latest notifications for the authenticated user.
      */
@@ -31,7 +41,7 @@ new class extends Component
      */
     public function markAsRead(string $notificationId): void
     {
-        $notification = auth()->user()
+        $notification = $this->currentUser()
             ->notifications()
             ->whereKey($notificationId)
             ->firstOrFail();
@@ -46,7 +56,7 @@ new class extends Component
      */
     public function openApplication(string $notificationId): void
     {
-        $notification = auth()->user()
+        $notification = $this->currentUser()
             ->notifications()
             ->whereKey($notificationId)
             ->firstOrFail();
@@ -55,7 +65,7 @@ new class extends Component
 
         abort_if($applicationId === null, 404);
 
-        $application = auth()->user()
+        $application = $this->currentUser()
             ->employerApplications()
             ->findOrFail($applicationId);
 
@@ -75,7 +85,7 @@ new class extends Component
      */
     public function markAllAsRead(): void
     {
-        auth()->user()
+        $this->currentUser()
             ->unreadNotifications()
             ->update(['read_at' => now()]);
 
@@ -87,11 +97,13 @@ new class extends Component
      */
     public function deleteAll(): void
     {
-        auth()->user()
+        $this->currentUser()
             ->notifications()
             ->delete();
 
         unset($this->notifications, $this->unreadCount);
+
+        $this->dispatch('modal-close', name: 'clear-notifications-'.$this->getId());
     }
 };
 ?>
@@ -119,9 +131,9 @@ new class extends Component
                         @endif
 
                         @if ($this->notifications->isNotEmpty())
-                            <flux:button variant="subtle" size="xs" icon="trash" wire:click="deleteAll">
-                                Clear all
-                            </flux:button>
+                            <flux:modal.trigger :name="'clear-notifications-'.$this->getId()">
+                                <flux:button variant="subtle" size="xs" icon="trash"> Clear all </flux:button>
+                            </flux:modal.trigger>
                         @endif
                     </div>
                 </div>
@@ -176,5 +188,15 @@ new class extends Component
                 @endforelse
             </flux:menu>
         </flux:dropdown>
+
+        <x-modals.confirm-delete
+            :name="'clear-notifications-'.$this->getId()"
+            title="Clear notifications?"
+            description="This will permanently delete all your notifications. This action cannot be undone."
+        >
+            <flux:button variant="danger" icon="trash" wire:click="deleteAll" wire:loading.attr="disabled">
+                Clear notifications
+            </flux:button>
+        </x-modals.confirm-delete>
     @endif
 </div>

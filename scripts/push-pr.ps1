@@ -1,4 +1,10 @@
 
+param(
+    [switch]$ReadyForReview,
+    [switch]$NonInteractive,
+    [string]$ChecksSummary = ''
+)
+
 function Invoke-Git {
     param(
         [Parameter(Mandatory)]
@@ -28,8 +34,10 @@ try {
         throw 'Could not determine current branch.'
     }
 
-    if ($branch -in @('main', 'develop')) {
-        throw "PR automation is not allowed from '$branch'."
+    $baseBranch = switch -Regex ($branch) {
+        '^(feature|bugfix)/' { 'develop'; break }
+        '^(release|hotfix)/' { 'main'; break }
+        default { throw "Unsupported Git Flow branch: '$branch'." }
     }
 
     # 2. Require a clean working tree
@@ -43,59 +51,29 @@ try {
         throw 'Working tree is not clean. Commit or stash changes first.'
     }
 
-    # 3. Fetch latest develop and update origin/develop
-    Write-Host "`nFetching develop..."
+    # 3. Fetch the target branch and verify this branch includes its latest commits
+    Write-Host "`nFetching $baseBranch..."
 
     Invoke-Git -Arguments @(
         'fetch',
         'origin',
-        '+refs/heads/develop:refs/remotes/origin/develop'
+        "+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}"
     )
 
-    # 4. Push current branch (Lefthook pre-push runs here)
-    Write-Host "`nPushing branch '$branch'..."
-
-    Invoke-Git -Arguments @('push', '-u', 'origin', $branch)
-
-    # 5. Check whether an open PR already exists
-    Write-Host "`nChecking for an existing PR..."
-
-    $existingPrJson = & gh pr list `
-        --head $branch `
-        --base develop `
-        --state open `
-        --json number,url `
-        --limit 1
+    & git merge-base --is-ancestor "origin/$baseBranch" HEAD
 
     if ($LASTEXITCODE -ne 0) {
-        throw 'Could not check existing Pull Requests.'
+        throw "Branch '$branch' does not contain the latest origin/$baseBranch. Update it before opening a PR."
     }
 
-    $existingPrText = $existingPrJson -join "`n"
+    $commitCount = & git rev-list --count "origin/$baseBranch..HEAD"
 
-    if (-not [string]::IsNullOrWhiteSpace($existingPrText)) {
-        $existingPr = @($existingPrText | ConvertFrom-Json)
-
-        if ($existingPr.Count -gt 0 -and $existingPr[0].url) {
-            Write-Host "`nAn open PR already exists:"
-            Write-Host $existingPr[0].url
-            return
-        }
+    if ($LASTEXITCODE -ne 0 -or [int]$commitCount -eq 0) {
+        throw "No commits found between this branch and origin/$baseBranch."
     }
 
-    # 6. Check that the branch contains commits for the PR
-    $commitCount = & git rev-list --count 'origin/develop..HEAD'
-
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Could not inspect branch history.'
-    }
-
-    if ([int]$commitCount -eq 0) {
-        throw 'No commits found between this branch and origin/develop.'
-    }
-
-    # 7. Collect actual Git changes before calling Gemini
-    $baseRef = 'origin/develop...HEAD'
+    # 4. Collect actual Git changes before pushing or calling Gemini
+    $baseRef = "origin/$baseBranch...HEAD"
 
     Write-Host "`nCollecting Git changes..."
 
@@ -121,6 +99,21 @@ try {
         throw 'No actual code changes found for the Pull Request.'
     }
 
+    $forbiddenFiles = @($changedFiles | Where-Object {
+        $_ -match '(^|/)(\.playwright-mcp|playwright-report|test-results|coverage)/' -or
+        ($_ -match '(^|/)\.env($|\.)' -and $_ -notmatch '(^|/)\.env\.example$')
+    })
+
+    if ($forbiddenFiles.Count -gt 0) {
+        throw "Refusing to send local artifacts or environment files to Gemini: $($forbiddenFiles -join ', ')"
+    }
+
+    & git diff --check $baseRef
+
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Git diff contains whitespace errors.'
+    }
+
     $filesText = $changedFiles -join "`n"
     $commitsText = $commitHistory -join "`n"
     $diffText = $diff -join "`n"
@@ -129,6 +122,37 @@ try {
 
     if (Test-Path 'GEMINI.md') {
         $projectContext = Get-Content 'GEMINI.md' -Raw -Encoding UTF8
+    }
+
+    # 5. Push current branch (Lefthook pre-push runs here)
+    Write-Host "`nPushing branch '$branch'..."
+
+    Invoke-Git -Arguments @('push', '-u', 'origin', $branch)
+
+    # 6. Check whether an open PR already exists
+    Write-Host "`nChecking for an existing PR..."
+
+    $existingPrJson = & gh pr list `
+        --head $branch `
+        --base $baseBranch `
+        --state open `
+        --json number,url `
+        --limit 1
+
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Could not check existing Pull Requests.'
+    }
+
+    $existingPrText = $existingPrJson -join "`n"
+
+    if (-not [string]::IsNullOrWhiteSpace($existingPrText)) {
+        $existingPr = @($existingPrText | ConvertFrom-Json)
+
+        if ($existingPr.Count -gt 0 -and $existingPr[0].url) {
+            Write-Host "`nAn open PR already exists:"
+            Write-Host $existingPr[0].url
+            return
+        }
     }
 
     
@@ -148,6 +172,9 @@ $prompt = @"
 
     Commit history:
     $commitsText
+
+    Verified checks supplied by the operator (if any):
+    $ChecksSummary
 
     Actual Git diff:
     $diffText
@@ -203,7 +230,7 @@ $prompt = @"
 "@
 
 
-    # 8. Generate PR draft using Gemini with retry handling
+    # 7. Generate PR draft using Gemini with retry handling
     Write-Host "`nGemini is analyzing the supplied Git diff..."
 
     $maxAttempts = 4
@@ -261,7 +288,7 @@ $prompt = @"
         throw 'Gemini did not generate a response.'
     }
 
-    # 9. Parse and validate Gemini response
+    # 8. Parse and validate Gemini response
     $jsonStart = $geminiText.IndexOf('{')
     $jsonEnd = $geminiText.LastIndexOf('}')
 
@@ -300,7 +327,7 @@ $prompt = @"
         throw 'Gemini returned invalid or empty PR fields.'
     }
 
-    # 10. Show draft and ask for confirmation
+    # 9. Show draft and ask for confirmation unless explicitly automated
     Write-Host "`n========== PULL REQUEST DRAFT =========="
 
     Write-Host "`nTitle:"
@@ -311,24 +338,43 @@ $prompt = @"
 
     Write-Host "`n========================================="
 
-    $confirmation = Read-Host "`nCreate this Pull Request? (y/N)"
+    if (-not $NonInteractive) {
+        $confirmation = Read-Host "`nCreate this Pull Request? (y/N)"
 
-    if ($confirmation -notin @('y', 'Y', 'yes', 'YES')) {
-        Write-Host 'PR creation cancelled. Your branch remains pushed.'
-        return
+        if ($confirmation -notin @('y', 'Y', 'yes', 'YES')) {
+            Write-Host 'PR creation cancelled. Your branch remains pushed.'
+            return
+        }
     }
 
-    # 11. Create PR only after explicit confirmation
+    # 10. Create PR with a body file so multiline Markdown is preserved
     Write-Host "`nCreating Pull Request..."
 
-    & gh pr create `
-        --base develop `
-        --head $branch `
-        --title $draft.title `
-        --body $draft.body
+    $bodyFile = New-TemporaryFile
 
-    if ($LASTEXITCODE -ne 0) {
-        throw 'GitHub CLI failed to create the Pull Request.'
+    try {
+        Set-Content -LiteralPath $bodyFile.FullName -Value $draft.body -Encoding UTF8 -NoNewline
+
+        $prArguments = @(
+            'pr', 'create',
+            '--base', $baseBranch,
+            '--head', $branch,
+            '--title', $draft.title,
+            '--body-file', $bodyFile.FullName
+        )
+
+        if (-not $ReadyForReview) {
+            $prArguments += '--draft'
+        }
+
+        & gh @prArguments
+
+        if ($LASTEXITCODE -ne 0) {
+            throw 'GitHub CLI failed to create the Pull Request.'
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $bodyFile.FullName -Force -ErrorAction SilentlyContinue
     }
 
     Write-Host "`nPull Request created successfully."

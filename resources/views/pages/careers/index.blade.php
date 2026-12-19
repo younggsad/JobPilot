@@ -20,6 +20,7 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
             ->where('status', JobStatus::Published)
             ->with('company')
             ->latest()
+            ->orderByDesc('id')
             ->paginate(20);
     }
 }; ?>
