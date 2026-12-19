@@ -1,10 +1,8 @@
 <?php
 
-use App\Enums\EmploymentType;
-use App\Enums\WorkplaceType;
 use App\Models\Job;
+use App\Validation\JobListingValidation;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -27,6 +25,8 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
     public string $employment_type = '';
 
     public string $workplace_type = '';
+
+    public bool $salary_not_specified = false;
 
     public string $salary_min = '';
 
@@ -55,6 +55,7 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
         $this->location = $this->job->location ?? '';
         $this->employment_type = $this->job->employment_type->value;
         $this->workplace_type = $this->job->workplace_type->value;
+        $this->salary_not_specified = $job->salary_min === null && $job->salary_max === null;
         $this->salary_min = $this->job->salary_min ?? '';
         $this->salary_max = $this->job->salary_max ?? '';
         $this->currency = $this->job->currency ?? 'EUR';
@@ -62,45 +63,17 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
 
     protected function rules(): array
     {
-        return [
-            'company_id' => [
-                'required',
-                'integer',
-                Rule::exists('companies', 'id')
-                    ->where('user_id', auth()->id()),
-            ],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:10000'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'employment_type' => [
-                'required',
-                Rule::enum(EmploymentType::class),
-            ],
-            'workplace_type' => [
-                'required',
-                Rule::enum(WorkplaceType::class),
-            ],
-            'salary_min' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'required_with:salary_max',
-            ],
-            'salary_max' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                'required_with:salary_min',
-                'gte:salary_min',
-            ],
-            'currency' => [
-                'nullable',
-                'string',
-                'size:3',
-                'alpha:ascii',
-                'required_with:salary_min,salary_max',
-            ],
-        ];
+        return JobListingValidation::rules(auth()->user()->id);
+    }
+
+    protected function messages(): array
+    {
+        return JobListingValidation::messages();
+    }
+
+    protected function prepareForValidation($attributes): array
+    {
+        return JobListingValidation::normalize($attributes);
     }
 
     public function update(): void
@@ -130,59 +103,11 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
 }; ?>
 
 <div class="w-full max-w-2xl space-y-6">
-    <div>
-        <flux:heading size="xl">Edit job</flux:heading>
-        <flux:text class="mt-1"> Update your job listing details. </flux:text>
-    </div>
+    <x-ui.page-heading title="Edit job" description="Update your job listing details." />
 
     <form wire:submit="update" class="space-y-6">
-        <flux:select wire:model="company_id" label="Company" required>
-            @foreach ($this->companies as $company)
-                <flux:select.option value="{{ $company->id }}"> {{ $company->name }} </flux:select.option>
-            @endforeach
-        </flux:select>
+        <x-jobs.form-fields :companies="$this->companies" :salary-not-specified="$salary_not_specified" />
 
-        <flux:input wire:model="title" label="Job title" required />
-
-        <flux:textarea wire:model="description" label="Description" rows="6" required />
-
-        <flux:input wire:model="location" label="Location" placeholder="e.g. Warsaw, Poland or Remote" />
-
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <flux:select wire:model="employment_type" label="Employment type" required>
-                @foreach (EmploymentType::cases() as $type)
-                    <flux:select.option value="{{ $type->value }}">
-                        {{ str($type->value)->replace('_', ' ')->title() }}
-                    </flux:select.option>
-                @endforeach
-            </flux:select>
-
-            <flux:select wire:model="workplace_type" label="Workplace type" required>
-                @foreach (WorkplaceType::cases() as $type)
-                    <flux:select.option value="{{ $type->value }}">
-                        {{ str($type->value)->replace('_', ' ')->title() }}
-                    </flux:select.option>
-                @endforeach
-            </flux:select>
-        </div>
-
-        <div>
-            <flux:heading size="sm">Salary range</flux:heading>
-            <flux:text class="mt-1 mb-3"> Optional. Specify both minimum and maximum salary. </flux:text>
-
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <flux:input wire:model="salary_min" label="Minimum" type="number" min="0" step="1" />
-
-                <flux:input wire:model="salary_max" label="Maximum" type="number" min="0" step="1" />
-
-                <flux:input wire:model="currency" label="Currency" maxlength="3" />
-            </div>
-        </div>
-
-        <div class="flex justify-end gap-3">
-            <flux:button :href="route('jobs.show', $job)" variant="ghost" wire:navigate> Cancel </flux:button>
-
-            <flux:button type="submit" variant="primary"> Save changes </flux:button>
-        </div>
+        <x-ui.form-actions :cancel-href="route('jobs.show', $job)" submit-label="Save changes" />
     </form>
 </div>
