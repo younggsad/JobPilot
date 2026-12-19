@@ -61,11 +61,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
 };
 ?>
 <div class="w-full max-w-4xl space-y-6">
-    <div>
-        <flux:heading size="xl">Employer Applications</flux:heading>
-
-        <flux:text class="mt-1"> Manage your applications for employer access. </flux:text>
-    </div>
+    <x-ui.page-heading title="Employer Applications" description="Manage your applications for employer access." />
 
     @if (session('success'))
         <flux:callout variant="success"> {{ session('success') }} </flux:callout>
@@ -107,7 +103,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
         <flux:heading size="lg">Your applications</flux:heading>
 
         @forelse ($this->applications as $application)
-            <div wire:key="application-{{ $application->id }}" class="space-y-3 rounded-xl border p-5">
+            <x-ui.panel wire:key="application-{{ $application->id }}" class="space-y-3">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <flux:link
@@ -123,15 +119,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
                         </flux:text>
                     </div>
 
-                    @if ($application->status === EmployerApplicationStatus::Pending)
-                        <flux:badge color="yellow">Pending</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Approved)
-                        <flux:badge color="green">Approved</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Rejected)
-                        <flux:badge color="red">Rejected</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Cancelled)
-                        <flux:badge color="zinc">Cancelled</flux:badge>
-                    @endif
+                    <x-ui.status-badge :status="$application->status" />
                 </div>
 
                 @if ($application->company_website)
@@ -157,13 +145,13 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
                         Reviewed {{ $application->reviewed_at->format('M d, Y') }}
                     </flux:text>
                 @endif
-            </div>
+            </x-ui.panel>
         @empty
-            <div class="rounded-xl border border-dashed p-8 text-center">
-                <flux:heading size="lg">No applications yet</flux:heading>
-
-                <flux:text class="mt-2"> You haven't submitted an employer application. </flux:text>
-            </div>
+            <x-ui.empty-state
+                title="No applications yet"
+                description="You haven't submitted an employer application yet."
+                icon="clipboard-document-list"
+            />
         @endforelse
 
         {{ $this->applications->links() }}

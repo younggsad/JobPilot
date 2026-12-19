@@ -27,21 +27,16 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
 }; ?>
 
 <div class="w-full max-w-3xl space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <flux:heading size="xl">{{ $company->name }}</flux:heading>
             <flux:text class="mt-1">Company details</flux:text>
         </div>
 
-        <div class="flex items-center gap-3">
-            <flux:button
-                wire:click="delete"
-                wire:confirm="Are you sure you want to delete this company?"
-                variant="danger"
-                icon="trash"
-            >
-                Delete
-            </flux:button>
+        <div class="flex flex-wrap items-center gap-3">
+            <flux:modal.trigger name="delete-company">
+                <flux:button variant="danger" icon="trash">Delete</flux:button>
+            </flux:modal.trigger>
 
             <flux:button :href="route('companies.edit', $company)" variant="primary" icon="pencil" wire:navigate>
                 Edit company
@@ -49,7 +44,15 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         </div>
     </div>
 
-    <div class="space-y-4 rounded-xl border border-neutral-200 p-6 dark:border-neutral-700">
+    <x-modals.confirm-delete
+        name="delete-company"
+        title="Delete company?"
+        description="This will permanently delete the company and its job listings."
+    >
+        <flux:button variant="danger" icon="trash" wire:click="delete">Delete company</flux:button>
+    </x-modals.confirm-delete>
+
+    <x-ui.panel class="space-y-4">
         <div>
             <flux:heading size="sm">Website</flux:heading>
 
@@ -71,9 +74,9 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
             <flux:heading size="sm">Description</flux:heading>
             <flux:text class="mt-1">{{ $company->description ?: 'No description provided.' }}</flux:text>
         </div>
-    </div>
+    </x-ui.panel>
 
     <div>
-        <flux:button :href="route('companies.index')" variant="ghost" wire:navigate> Back to companies </flux:button>
+        <x-ui.back-link :href="route('companies.index')">Back to companies</x-ui.back-link>
     </div>
 </div>

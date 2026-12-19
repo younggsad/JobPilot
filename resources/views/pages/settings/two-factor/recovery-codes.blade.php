@@ -91,7 +91,7 @@ new class extends Component
             @if (filled($recoveryCodes))
                 <flux:button
                     x-show="showRecoveryCodes"
-                    icon="arrow-path"
+                    icon="key"
                     variant="filled"
                     wire:click="regenerateRecoveryCodes"
                 >

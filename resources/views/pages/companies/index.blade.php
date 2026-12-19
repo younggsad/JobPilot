@@ -19,22 +19,21 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
 }; ?>
 
 <div class="w-full space-y-6">
-    <div class="flex items-center justify-between">
-        <div>
-            <flux:heading size="xl">Companies</flux:heading>
-            <flux:text class="mt-1">Manage the companies you are interested in.</flux:text>
-        </div>
-
-        <flux:button :href="route('companies.create')" variant="primary" icon="plus" wire:navigate>
-            Add company
-        </flux:button>
-    </div>
+    <x-ui.page-heading title="Companies" description="Manage your company profiles.">
+        <x-slot:actions>
+            <flux:button :href="route('companies.create')" variant="primary" icon="plus" wire:navigate
+                >Add company</flux:button>
+        </x-slot:actions>
+    </x-ui.page-heading>
 
     @if ($this->companies->isEmpty())
-        <div class="rounded-xl border border-neutral-200 p-8 text-center dark:border-neutral-700">
-            <flux:heading size="lg">No companies yet</flux:heading>
-            <flux:text class="mt-2">Add your first company to start tracking your job search.</flux:text>
-        </div>
+        <x-ui.empty-state
+            title="No companies yet"
+            description="Create your first company profile to publish job listings."
+            icon="building-office"
+        >
+            <flux:button :href="route('companies.create')" variant="primary" wire:navigate>Add company</flux:button>
+        </x-ui.empty-state>
     @else
         <div class="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-700">
             <table class="w-full text-left text-sm">

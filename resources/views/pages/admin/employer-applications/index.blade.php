@@ -29,15 +29,11 @@ new #[Layout('layouts.app'), Title('Manage Employer Applications')] class extend
 ?>
 
 <div class="w-full max-w-5xl space-y-6">
-    <div>
-        <flux:heading size="xl">Employer Applications</flux:heading>
-
-        <flux:text class="mt-1"> Review and manage employer access requests. </flux:text>
-    </div>
+    <x-ui.page-heading title="Employer Applications" description="Review and manage employer access requests." />
 
     <div class="space-y-4">
         @forelse ($this->applications as $application)
-            <div wire:key="application-{{ $application->id }}" class="space-y-3 rounded-xl border p-5">
+            <x-ui.panel wire:key="application-{{ $application->id }}" class="space-y-3">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <flux:heading size="base"> {{ $application->company_name }} </flux:heading>
@@ -51,15 +47,7 @@ new #[Layout('layouts.app'), Title('Manage Employer Applications')] class extend
                         </flux:text>
                     </div>
 
-                    @if ($application->status === EmployerApplicationStatus::Pending)
-                        <flux:badge color="yellow">Pending</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Approved)
-                        <flux:badge color="green">Approved</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Rejected)
-                        <flux:badge color="red">Rejected</flux:badge>
-                    @elseif ($application->status === EmployerApplicationStatus::Cancelled)
-                        <flux:badge color="zinc">Cancelled</flux:badge>
-                    @endif
+                    <x-ui.status-badge :status="$application->status" />
                 </div>
 
                 @if ($application->company_website)
@@ -81,13 +69,13 @@ new #[Layout('layouts.app'), Title('Manage Employer Applications')] class extend
                         Review application
                     </flux:button>
                 </div>
-            </div>
+            </x-ui.panel>
         @empty
-            <div class="rounded-xl border border-dashed p-8 text-center">
-                <flux:heading size="lg">No applications found</flux:heading>
-
-                <flux:text class="mt-2"> There are no employer applications to review. </flux:text>
-            </div>
+            <x-ui.empty-state
+                title="No applications found"
+                description="There are no employer applications to review."
+                icon="clipboard-document-list"
+            />
         @endforelse
 
         {{ $this->applications->links() }}

@@ -34,27 +34,11 @@ new #[Layout('layouts.app'), Title('Create Company')] class extends Component
 }; ?>
 
 <div class="w-full max-w-2xl space-y-6">
-    <div>
-        <flux:heading size="xl">Add company</flux:heading>
-        <flux:text class="mt-1"> Add a company you are interested in. </flux:text>
-    </div>
+    <x-ui.page-heading title="Add company" description="Create a company profile." />
 
     <form wire:submit="save" class="space-y-6">
-        <flux:input wire:model="name" label="Company name" placeholder="e.g. Acme Inc." required />
+        <x-companies.form-fields />
 
-        <flux:input wire:model="website" label="Website" placeholder="https://example.com" />
-
-        <flux:textarea
-            wire:model="description"
-            label="Description"
-            placeholder="Additional information about the company..."
-            rows="4"
-        />
-
-        <div class="flex justify-end gap-3">
-            <flux:button :href="route('companies.index')" variant="ghost" wire:navigate> Cancel </flux:button>
-
-            <flux:button type="submit" variant="primary"> Create company </flux:button>
-        </div>
+        <x-ui.form-actions :cancel-href="route('companies.index')" submit-label="Create company" />
     </form>
 </div>
