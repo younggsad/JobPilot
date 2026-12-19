@@ -75,6 +75,7 @@ class JobUpdateTest extends TestCase
             ->set('location', 'Warsaw')
             ->set('employment_type', 'full_time')
             ->set('workplace_type', 'hybrid')
+            ->set('salary_not_specified', false)
             ->set('salary_min', '5000')
             ->set('salary_max', '7000')
             ->set('currency', 'EUR')
@@ -93,6 +94,40 @@ class JobUpdateTest extends TestCase
             'salary_max' => '7000.00',
             'currency' => 'EUR',
         ]);
+    }
+
+    public function test_owner_can_clear_salary_range_when_editing_job(): void
+    {
+        $user = User::factory()->employer()->create();
+        $company = $user->companies()->create(['name' => 'Acme Corporation']);
+        $job = $company->jobs()->create([
+            'title' => 'PHP Developer',
+            'description' => 'Develop applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'salary_min' => '1000.00',
+            'salary_max' => '2000.00',
+            'currency' => 'EUR',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test('pages::jobs.edit', ['job' => $job])
+            ->assertSet('salary_not_specified', false)
+            ->set('salary_not_specified', true)
+            ->call('update')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('jobs.show', $job));
+
+        $this->assertDatabaseHas('job_listings', [
+            'id' => $job->id,
+            'salary_min' => null,
+            'salary_max' => null,
+            'currency' => null,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test('pages::jobs.edit', ['job' => $job->fresh()])
+            ->assertSet('salary_not_specified', true);
     }
 
     public function test_user_cannot_update_another_users_job(): void

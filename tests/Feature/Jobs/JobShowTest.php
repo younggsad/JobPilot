@@ -4,6 +4,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class JobShowTest extends TestCase
@@ -31,6 +32,7 @@ class JobShowTest extends TestCase
             ->assertOk()
             ->assertSee($job->title)
             ->assertSee($job->description)
+            ->assertSee('Salary not specified')
             ->assertSee($company->name);
     }
 
@@ -52,6 +54,26 @@ class JobShowTest extends TestCase
 
         $this->get(route('jobs.show', $job))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_closing_job_dismisses_confirmation_modal(): void
+    {
+        $user = User::factory()->employer()->create();
+        $company = $user->companies()->create(['name' => 'Acme Corporation']);
+        $job = $company->jobs()->create([
+            'title' => 'PHP Developer',
+            'description' => 'Develop applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'status' => 'published',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test('pages::jobs.show', ['job' => $job])
+            ->call('close')
+            ->assertDispatched('modal-close', name: 'close-job');
+
+        $this->assertDatabaseHas('job_listings', ['id' => $job->id, 'status' => 'closed']);
     }
 
     public function test_user_cannot_view_another_users_job(): void

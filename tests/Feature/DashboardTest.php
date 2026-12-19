@@ -22,6 +22,28 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('Apply for permission to publish jobs.')
+            ->assertDontSee('Manage your company profiles.')
+            ->assertDontSee('Review requests for employer access.');
+    }
+
+    public function test_employer_dashboard_shows_employer_actions(): void
+    {
+        $this->actingAs(User::factory()->employer()->create())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Manage your company profiles.')
+            ->assertSee('Create and manage your job listings.')
+            ->assertDontSee('Review requests for employer access.');
+    }
+
+    public function test_admin_dashboard_shows_review_actions(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Review requests for employer access.')
+            ->assertDontSee('Manage your company profiles.');
     }
 }

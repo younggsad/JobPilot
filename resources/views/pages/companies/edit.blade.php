@@ -48,27 +48,11 @@ new #[Layout('layouts.app'), Title('Edit Company')] class extends Component
 }; ?>
 
 <div class="w-full max-w-2xl space-y-6">
-    <div>
-        <flux:heading size="xl">Edit company</flux:heading>
-        <flux:text class="mt-1"> Update company information. </flux:text>
-    </div>
+    <x-ui.page-heading title="Edit company" description="Update company information." />
 
     <form wire:submit="update" class="space-y-6">
-        <flux:input wire:model="name" label="Company name" placeholder="e.g. Acme Inc." required />
+        <x-companies.form-fields />
 
-        <flux:input wire:model="website" label="Website" placeholder="https://example.com" />
-
-        <flux:textarea
-            wire:model="description"
-            label="Description"
-            placeholder="Additional information about the company..."
-            rows="4"
-        />
-
-        <div class="flex justify-end gap-3">
-            <flux:button :href="route('companies.index')" variant="ghost" wire:navigate> Cancel </flux:button>
-
-            <flux:button type="submit" variant="primary"> Save changes </flux:button>
-        </div>
+        <x-ui.form-actions :cancel-href="route('companies.index')" submit-label="Save changes" />
     </form>
 </div>

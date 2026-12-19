@@ -7,8 +7,49 @@ use Livewire\Component;
 new #[Layout('layouts.app'), Title('Dashboard')] class extends Component {}; ?>
 
 <div class="w-full space-y-6">
-    <div>
-        <flux:heading size="xl">Dashboard</flux:heading>
-        <flux:text class="mt-1"> Welcome to JobPilot. Manage your job search in one place. </flux:text>
+    <x-ui.page-heading :title="'Welcome, '.auth()->user()->name" description="Manage your activity on JobPilot." />
+
+    <div class="grid gap-4 sm:grid-cols-2">
+        @if (auth()->user()->isAdmin())
+            <x-ui.navigation-card
+                title="Employer applications"
+                description="Review requests for employer access."
+                :href="route('admin.employer-applications.index')"
+                icon="shield-check"
+            />
+        @elseif (auth()->user()->isEmployer())
+            <x-ui.navigation-card
+                title="Companies"
+                description="Manage your company profiles."
+                :href="route('companies.index')"
+                icon="building-office"
+            />
+            <x-ui.navigation-card
+                title="Jobs"
+                description="Create and manage your job listings."
+                :href="route('jobs.index')"
+                icon="briefcase"
+            />
+        @else
+            <x-ui.navigation-card
+                title="Employer access"
+                description="Apply for permission to publish jobs."
+                :href="route('employer-applications.index')"
+                icon="clipboard-document-list"
+            />
+        @endif
+
+        <x-ui.navigation-card
+            title="Careers"
+            description="Explore published job opportunities."
+            :href="route('careers.index')"
+            icon="magnifying-glass"
+        />
+        <x-ui.navigation-card
+            title="Account settings"
+            description="Manage your profile and account security."
+            :href="route('profile.edit')"
+            icon="cog-6-tooth"
+        />
     </div>
 </div>
