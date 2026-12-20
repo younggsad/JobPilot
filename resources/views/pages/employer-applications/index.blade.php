@@ -68,7 +68,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
     @endif
 
     @if ($this->canSubmitApplication)
-        <div class="space-y-4 rounded-xl border p-5">
+        <div class="jp-panel space-y-4 rounded-[1.5rem] p-6">
             <div>
                 <flux:heading size="lg">Apply for employer access</flux:heading>
 

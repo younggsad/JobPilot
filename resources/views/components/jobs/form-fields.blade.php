@@ -51,8 +51,8 @@
                 label="Minimum"
                 type="number"
                 min="0"
-                max="99999999.99"
-                step="0.01"
+                max="99999999"
+                step="1"
                 placeholder="5000"
                 required
             />
@@ -62,8 +62,8 @@
                 label="Maximum"
                 type="number"
                 min="0"
-                max="99999999.99"
-                step="0.01"
+                max="99999999"
+                step="1"
                 placeholder="7000"
                 required
             />

@@ -1,9 +1,9 @@
 @props(['title', 'description', 'icon' => null])
 
-<div {{ $attributes->class('flex flex-col items-center rounded-xl border border-dashed border-zinc-200 px-5 py-10 text-center dark:border-zinc-700') }}>
+<div {{ $attributes->class('jp-panel flex flex-col items-center rounded-[1.5rem] border-dashed px-6 py-14 text-center') }}>
     @if ($icon)
-        <div class="mb-4 flex size-11 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800">
-            <flux:icon :name="$icon" class="size-5 text-zinc-500 dark:text-zinc-400" />
+        <div class="mb-5 flex size-14 items-center justify-center rounded-2xl bg-blue-100 dark:bg-blue-400/15">
+            <flux:icon :name="$icon" class="size-6 text-blue-700 dark:text-blue-200" />
         </div>
     @endif
 

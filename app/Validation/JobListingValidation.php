@@ -28,12 +28,12 @@ class JobListingValidation
             'workplace_type' => ['required', Rule::enum(WorkplaceType::class)],
             'salary_not_specified' => ['required', 'boolean'],
             'salary_min' => [
-                'bail', 'nullable', 'required_unless:salary_not_specified,true', 'numeric',
-                'min:0', 'max:99999999.99', 'decimal:0,2',
+                'bail', 'nullable', 'required_unless:salary_not_specified,true', 'integer',
+                'min:0', 'max:99999999',
             ],
             'salary_max' => [
-                'bail', 'nullable', 'required_unless:salary_not_specified,true', 'numeric',
-                'min:0', 'max:99999999.99', 'decimal:0,2', 'gte:salary_min',
+                'bail', 'nullable', 'required_unless:salary_not_specified,true', 'integer',
+                'min:0', 'max:99999999', 'gte:salary_min',
             ],
             'currency' => [
                 'bail', 'nullable', 'required_unless:salary_not_specified,true',

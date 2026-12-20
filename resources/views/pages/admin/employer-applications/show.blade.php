@@ -59,7 +59,7 @@ new #[Layout('layouts.app'), Title('Review Employer Application')] class extends
     <x-employer-applications.details :application="$application" :show-applicant="true" />
 
     @if ($application->status === EmployerApplicationStatus::Pending)
-        <div class="space-y-4 rounded-xl border p-6">
+        <div class="jp-panel space-y-4 rounded-[1.5rem] p-6">
             <flux:heading size="lg">Review application</flux:heading>
 
             <form wire:submit="reject" class="space-y-4">

@@ -10,6 +10,29 @@ class CareerIndexTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_salary_uses_readable_thousands_and_keeps_legacy_fractional_values(): void
+    {
+        $company = User::factory()->employer()->create()->companies()->create(['name' => 'Northstar Labs']);
+
+        $job = $company->jobs()->create([
+            'title' => 'Laravel Developer',
+            'description' => 'Build reliable product features.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'salary_min' => 65000,
+            'salary_max' => 90000,
+            'currency' => 'EUR',
+            'status' => 'published',
+        ]);
+
+        $this->get('/careers')->assertOk()->assertSee('65 000 – 90 000 EUR');
+        $this->get(route('careers.show', $job))->assertOk()->assertSee('65 000 – 90 000 EUR');
+
+        $job->update(['salary_min' => 1250.25, 'salary_max' => 2000.50]);
+
+        $this->get(route('careers.show', $job))->assertOk()->assertSee('1 250,25 – 2 000,50 EUR');
+    }
+
     public function test_guest_can_see_only_published_jobs(): void
     {
         $employer = User::factory()->employer()->create();

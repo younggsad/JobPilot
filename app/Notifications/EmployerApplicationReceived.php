@@ -49,12 +49,10 @@ class EmployerApplicationReceived extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Employer application received')
-            ->greeting('Hello!')
-            ->line('We have received your employer application.')
-            ->line('Company: '.$this->companyName)
-            ->line('Your application is currently pending review.')
-            ->action('View profile', url('/settings/profile'))
-            ->line('We will notify you when the review is complete.');
+            ->subject('Employer application received - JobPilot')
+            ->greeting('Application received')
+            ->line('We received your request for employer access for '.$this->companyName.'.')
+            ->line('The application is pending review. We will email you when a decision is made.')
+            ->action('View your application', url('/employer-applications'));
     }
 }

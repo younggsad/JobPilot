@@ -96,6 +96,37 @@ class JobUpdateTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_edit_other_fields_without_reentering_whole_salary(): void
+    {
+        $user = User::factory()->employer()->create();
+        $company = $user->companies()->create(['name' => 'Acme Corporation']);
+        $job = $company->jobs()->create([
+            'title' => 'PHP Developer',
+            'description' => 'Develop applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'salary_min' => 5000,
+            'salary_max' => 7000,
+            'currency' => 'EUR',
+            'status' => 'draft',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test('pages::jobs.edit', ['job' => $job])
+            ->assertSet('salary_min', '5000')
+            ->assertSet('salary_max', '7000')
+            ->set('title', 'Senior PHP Developer')
+            ->call('update')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('job_listings', [
+            'id' => $job->id,
+            'title' => 'Senior PHP Developer',
+            'salary_min' => '5000.00',
+            'salary_max' => '7000.00',
+        ]);
+    }
+
     public function test_owner_can_clear_salary_range_when_editing_job(): void
     {
         $user = User::factory()->employer()->create();

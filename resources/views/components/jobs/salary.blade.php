@@ -1,11 +1,20 @@
 @props(['job'])
 
+@php
+    $formatSalary = static fn (string $amount): string => number_format(
+        (float) $amount,
+        str_ends_with($amount, '.00') ? 0 : 2,
+        ',',
+        ' ',
+    );
+@endphp
+
 @if ($job->salary_min !== null && $job->salary_max !== null)
-    {{ number_format((float) $job->salary_min, 2, '.', ',') }} – {{ number_format((float) $job->salary_max, 2, '.', ',') }} {{ $job->currency }}
+    {{ $formatSalary($job->salary_min) }} – {{ $formatSalary($job->salary_max) }} {{ $job->currency }}
 @elseif ($job->salary_min !== null)
-    From {{ number_format((float) $job->salary_min, 2, '.', ',') }} {{ $job->currency }}
+    From {{ $formatSalary($job->salary_min) }} {{ $job->currency }}
 @elseif ($job->salary_max !== null)
-    Up to {{ number_format((float) $job->salary_max, 2, '.', ',') }} {{ $job->currency }}
+    Up to {{ $formatSalary($job->salary_max) }} {{ $job->currency }}
 @else
     Salary not specified
 @endif
