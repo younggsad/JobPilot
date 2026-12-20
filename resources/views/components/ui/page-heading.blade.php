@@ -1,6 +1,6 @@
 @props(['title', 'description' => null])
 
-<div {{ $attributes->class('flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between') }}>
+<div {{ $attributes->class('flex flex-col gap-5 pb-2 sm:flex-row sm:items-center sm:justify-between') }}>
     <div class="min-w-0">
         <flux:heading size="xl" level="1">{{ $title }}</flux:heading>
         @if ($description)

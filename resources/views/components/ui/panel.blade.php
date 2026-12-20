@@ -1,1 +1,1 @@
-<div {{ $attributes->class('rounded-xl border border-zinc-200 p-5 dark:border-zinc-700') }}>{{ $slot }}</div>
+<div {{ $attributes->class('jp-panel rounded-[1.5rem] p-6 sm:p-7') }}>{{ $slot }}</div>

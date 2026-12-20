@@ -56,8 +56,8 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
         $this->employment_type = $this->job->employment_type->value;
         $this->workplace_type = $this->job->workplace_type->value;
         $this->salary_not_specified = $job->salary_min === null && $job->salary_max === null;
-        $this->salary_min = $this->job->salary_min ?? '';
-        $this->salary_max = $this->job->salary_max ?? '';
+        $this->salary_min = str_replace('.00', '', $this->job->salary_min ?? '');
+        $this->salary_max = str_replace('.00', '', $this->job->salary_max ?? '');
         $this->currency = $this->job->currency ?? 'EUR';
     }
 

@@ -46,11 +46,7 @@ new class extends Component
     }
 }; ?>
 
-<div
-    class="space-y-6 rounded-xl border border-zinc-200 py-6 shadow-sm dark:border-white/10"
-    wire:cloak
-    x-data="{ showRecoveryCodes: false }"
->
+<div class="jp-panel space-y-6 rounded-[1.5rem] py-6" wire:cloak x-data="{ showRecoveryCodes: false }">
     <div class="space-y-2 px-6">
         <div class="flex items-center gap-2">
             <flux:icon.lock-closed variant="outline" class="size-4" />

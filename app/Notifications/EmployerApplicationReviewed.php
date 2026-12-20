@@ -53,20 +53,17 @@ class EmployerApplicationReviewed extends Notification implements ShouldQueue
     {
         if ($this->status === EmployerApplicationStatus::Approved) {
             return (new MailMessage)
-                ->subject('Employer application approved')
-                ->greeting('Hello!')
-                ->line('Your employer application has been approved.')
-                ->line('Company: '.$this->companyName)
-                ->line('Your account now has employer access.')
+                ->subject('Employer application approved - JobPilot')
+                ->greeting('Your application was approved')
+                ->line('Employer access for '.$this->companyName.' is ready. You can now manage company profiles and job listings.')
                 ->action('Go to dashboard', url('/dashboard'));
         }
 
         return (new MailMessage)
-            ->subject('Employer application rejected')
-            ->greeting('Hello!')
-            ->line('Unfortunately, your employer application was rejected.')
-            ->line('Company: '.$this->companyName)
+            ->subject('Employer application update - JobPilot')
+            ->greeting('Your application was not approved')
+            ->line('We could not approve employer access for '.$this->companyName.'.')
             ->line('Reason: '.$this->rejectionReason)
-            ->action('View profile', url('/settings/profile'));
+            ->action('View your application', url('/employer-applications'));
     }
 }

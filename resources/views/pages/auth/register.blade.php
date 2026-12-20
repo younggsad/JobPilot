@@ -1,5 +1,5 @@
 <x-layouts::auth :title="__('Register')">
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-4">
         <x-auth-header
             :title="__('Create an account')"
             :description="__('Enter your details below to create your account')"
@@ -11,7 +11,7 @@
         <form
             method="POST"
             action="{{ route('register.store') }}"
-            class="flex flex-col gap-6"
+            class="flex flex-col gap-4"
             x-data="{ accountType: @js(old('role', 'employee')) }"
         >
             @csrf
@@ -39,39 +39,43 @@
             />
 
             <!-- Account Type -->
-            <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-2">
                 <flux:label>Account type</flux:label>
 
-                <div class="flex flex-col gap-3">
-                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <label class="jp-panel flex cursor-pointer items-start gap-3 rounded-2xl p-3">
                         <input
                             type="radio"
                             name="role"
                             value="employee"
                             x-model="accountType"
-                            class="mt-1"
+                            class="mt-1 accent-blue-600"
                             @checked(old('role', 'employee') === 'employee')
                         />
 
                         <div>
                             <div class="font-medium">I'm looking for a job</div>
-                            <div class="text-sm text-zinc-500">Find job opportunities and apply for positions.</div>
+                            <div class="text-sm text-zinc-500 dark:text-slate-300">
+                                Find job opportunities and apply for positions.
+                            </div>
                         </div>
                     </label>
 
-                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+                    <label class="jp-panel flex cursor-pointer items-start gap-3 rounded-2xl p-3">
                         <input
                             type="radio"
                             name="role"
                             value="employer"
                             x-model="accountType"
-                            class="mt-1"
+                            class="mt-1 accent-blue-600"
                             @checked(old('role') === 'employer')
                         />
 
                         <div>
                             <div class="font-medium">I'm hiring</div>
-                            <div class="text-sm text-zinc-500">Create company profiles and publish job listings.</div>
+                            <div class="text-sm text-zinc-500 dark:text-slate-300">
+                                Create company profiles and publish job listings.
+                            </div>
                         </div>
                     </label>
                 </div>

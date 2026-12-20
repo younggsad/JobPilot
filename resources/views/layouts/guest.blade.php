@@ -1,11 +1,13 @@
+@props(['title' => null, 'landing' => false])
+
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen bg-white antialiased dark:bg-zinc-900">
-    <div class="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 sm:px-6 lg:px-8">
-        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 py-5 dark:border-zinc-700">
+<body class="jp-shell min-h-dvh antialiased">
+    <div class="mx-auto flex min-h-dvh w-full max-w-7xl flex-col px-4 sm:px-6 lg:px-8">
+        <header class="jp-glass mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1.75rem] px-5 py-4 sm:mt-6 sm:px-7">
             <x-app-logo href="{{ route('home') }}" wire:navigate />
 
             <nav aria-label="Main navigation" class="flex flex-wrap items-center gap-1 sm:gap-2">
@@ -21,13 +23,12 @@
             </nav>
         </header>
 
-        <main class="flex-1 py-8 sm:py-12">{{ $slot }}</main>
-
-        <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 py-5 dark:border-zinc-700">
-            <flux:text>{{ config('app.name', 'JobPilot') }}</flux:text>
-            <flux:link :href="route('careers.index')" wire:navigate>Browse jobs</flux:link>
-        </footer>
+        <main class="{{ $landing ? 'flex flex-1 items-center py-4 sm:py-6' : 'flex-1 py-10 sm:py-16' }}">
+            {{ $slot }}
+        </main>
     </div>
+
+    <x-ui.theme-toggle />
 
     @fluxScripts
 </body>

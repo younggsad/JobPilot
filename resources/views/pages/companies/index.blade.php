@@ -35,9 +35,9 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
             <flux:button :href="route('companies.create')" variant="primary" wire:navigate>Add company</flux:button>
         </x-ui.empty-state>
     @else
-        <div class="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-700">
-            <table class="w-full text-left text-sm">
-                <thead class="bg-neutral-50 dark:bg-neutral-900">
+        <div class="jp-panel overflow-x-auto rounded-[1.5rem]">
+            <table class="w-full min-w-[680px] text-left text-sm">
+                <thead class="bg-blue-50/80 text-slate-700 dark:bg-blue-400/10 dark:text-blue-100">
                     <tr>
                         <th class="px-4 py-3 font-medium">Name</th>
                         <th class="px-4 py-3 font-medium">Website</th>
@@ -47,7 +47,7 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
                 </thead>
                 <tbody>
                     @foreach ($this->companies as $company)
-                        <tr class="border-t border-neutral-200 dark:border-neutral-700">
+                        <tr class="border-t border-blue-100 dark:border-blue-300/10">
                             <td class="px-4 py-3 font-medium">{{ $company->name }}</td>
 
                             <td class="px-4 py-3">
@@ -56,7 +56,7 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
                                         href="{{ $company->website }}"
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        class="text-blue-600 hover:underline"
+                                        class="text-blue-600 hover:underline dark:text-blue-300"
                                     >
                                         {{ $company->website }}
                                     </a>

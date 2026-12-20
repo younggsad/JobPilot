@@ -3,12 +3,8 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen bg-white dark:bg-zinc-800">
-    <flux:sidebar
-        sticky
-        collapsible="mobile"
-        class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900"
-    >
+<body class="jp-shell min-h-screen antialiased">
+    <flux:sidebar sticky collapsible="mobile" class="jp-glass m-3 rounded-[1.75rem] border-e-0! lg:my-5 lg:ms-5">
         <flux:sidebar.header>
             <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
 
@@ -91,7 +87,7 @@
     </flux:sidebar>
 
     <!-- Mobile User Menu -->
-    <flux:header class="lg:hidden">
+    <flux:header class="jp-glass m-3 rounded-2xl lg:hidden">
         <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
 
         <flux:spacer />
@@ -103,11 +99,15 @@
         <flux:dropdown position="top" align="end">
             <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
 
-            <flux:menu>
+            <flux:menu class="jp-account-menu">
                 <flux:menu.radio.group>
                     <div class="p-0 text-sm font-normal">
                         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                            <flux:avatar :name="auth()->user()->name" :initials="auth()->user()->initials()" />
+                            <flux:avatar
+                                :name="auth()->user()->name"
+                                :initials="auth()->user()->initials()"
+                                color="blue"
+                            />
 
                             <div class="grid flex-1 text-start text-sm leading-tight">
                                 <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
@@ -144,6 +144,8 @@
             <flux:toast />
         </flux:toast.group>
     @endpersist
+
+    <x-ui.theme-toggle />
 
     @fluxScripts
 </body>

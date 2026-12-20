@@ -1,13 +1,14 @@
-<x-layouts::guest title="Welcome">
-    <section class="grid items-center gap-8 py-8 lg:grid-cols-[1.2fr_1fr] lg:gap-16 lg:py-16">
-        <div>
-            <h1 class="max-w-2xl text-4xl leading-tight font-semibold tracking-tight text-zinc-900 sm:text-5xl lg:text-6xl dark:text-white">
-                Find your next opportunity.
+<x-layouts::guest title="Welcome" landing>
+    <section class="grid w-full items-center gap-5 sm:gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+        <div class="space-y-5 sm:space-y-7">
+            <flux:badge color="blue" class="px-4 py-2">Your next chapter starts here</flux:badge>
+            <h1 class="max-w-2xl text-5xl leading-[1.08] font-semibold tracking-tight text-slate-950 sm:text-6xl lg:text-7xl dark:text-white">
+                Find your next <span class="text-blue-600 dark:text-blue-400">opportunity.</span>
             </h1>
-            <flux:text class="mt-5 max-w-lg text-base leading-7">
+            <flux:text class="max-w-lg text-lg leading-8">
                 Explore jobs from employers and manage your hiring activity in one place.
             </flux:text>
-            <div class="mt-7 flex flex-wrap gap-3">
+            <div class="flex flex-wrap gap-3">
                 <flux:button :href="route('careers.index')" variant="primary" wire:navigate>Browse jobs</flux:button>
                 @auth
                     <flux:button :href="route('dashboard')" variant="outline" wire:navigate
@@ -21,7 +22,7 @@
             </div>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-3 sm:space-y-5">
             <x-ui.navigation-card
                 title="Find a job"
                 description="Browse open positions and get to know the companies hiring."
