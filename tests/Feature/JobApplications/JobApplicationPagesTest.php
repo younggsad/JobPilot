@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\JobApplications;
 
+use App\Actions\JobApplication\UpdateJobApplicationStatus;
+use App\Enums\JobApplicationStatus;
 use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\User;
@@ -174,6 +176,32 @@ class JobApplicationPagesTest extends TestCase
             ->get(route('applications.show', $application))
             ->assertOk()
             ->assertSee('My original letter.');
+    }
+
+    public function test_employee_sees_the_latest_status_after_employer_review(): void
+    {
+        $job = $this->createJob();
+        $employee = User::factory()->employee()->create();
+        $employer = $job->company->user;
+        $application = $employee->jobApplications()->create([
+            'job_id' => $job->id,
+            'cover_letter' => 'My application.',
+        ]);
+
+        app(UpdateJobApplicationStatus::class)->execute(
+            $employer,
+            $application,
+            JobApplicationStatus::InReview,
+        );
+
+        $this->actingAs($employee)
+            ->get(route('applications.index'))
+            ->assertOk()
+            ->assertSee('In Review');
+
+        $this->get(route('applications.show', $application))
+            ->assertOk()
+            ->assertSee('In Review');
     }
 
     private function createJob(): Job

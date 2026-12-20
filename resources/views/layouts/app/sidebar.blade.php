@@ -4,7 +4,11 @@
     @include('partials.head')
 </head>
 <body class="jp-shell min-h-screen antialiased">
-    <flux:sidebar sticky collapsible="mobile" class="jp-glass m-3 rounded-[1.75rem] border-e-0! lg:my-5 lg:ms-5">
+    <flux:sidebar
+        sticky
+        collapsible="mobile"
+        class="jp-glass m-0 rounded-none border-e-0! lg:sticky lg:top-5! lg:my-5 lg:ms-5 lg:me-3 lg:h-[calc(100dvh-2.5rem)] lg:max-h-[calc(100dvh-2.5rem)] lg:self-start lg:rounded-[1.75rem]"
+    >
         <flux:sidebar.header>
             <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
 
@@ -67,6 +71,15 @@
                         >
                             Jobs
                         </flux:sidebar.item>
+
+                        <flux:sidebar.item
+                            icon="document-text"
+                            :href="route('incoming-applications.index')"
+                            :current="request()->routeIs('incoming-applications.*')"
+                            wire:navigate
+                        >
+                            Incoming Applications
+                        </flux:sidebar.item>
                     @elseif (auth()->user()->isEmployee())
                         <flux:sidebar.item
                             icon="document-text"
@@ -83,7 +96,13 @@
 
         <flux:spacer />
 
-        <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
+        <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+                <x-desktop-user-menu :name="auth()->user()->name" />
+            </div>
+
+            <x-ui.theme-toggle />
+        </div>
     </flux:sidebar>
 
     <!-- Mobile User Menu -->
@@ -95,6 +114,8 @@
         <div class="me-3">
             <livewire:notifications.notification-dropdown />
         </div>
+
+        <x-ui.theme-toggle />
 
         <flux:dropdown position="top" align="end">
             <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
@@ -144,8 +165,6 @@
             <flux:toast />
         </flux:toast.group>
     @endpersist
-
-    <x-ui.theme-toggle />
 
     @fluxScripts
 </body>

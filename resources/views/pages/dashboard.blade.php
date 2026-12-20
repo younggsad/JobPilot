@@ -30,6 +30,12 @@ new #[Layout('layouts.app'), Title('Dashboard')] class extends Component {}; ?>
                 :href="route('jobs.index')"
                 icon="briefcase"
             />
+            <x-ui.navigation-card
+                title="Incoming Applications"
+                description="Review applications for your jobs."
+                :href="route('incoming-applications.index')"
+                icon="document-text"
+            />
         @else
             <x-ui.navigation-card
                 title="My Applications"

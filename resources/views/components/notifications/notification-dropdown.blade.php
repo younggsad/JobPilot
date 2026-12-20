@@ -119,20 +119,32 @@ new class extends Component
                 @endif
             </flux:button>
 
-            <flux:menu class="w-80 max-w-[calc(100vw-2rem)]">
-                <div class="flex items-center justify-between px-2 py-1.5">
+            <flux:menu class="jp-notification-menu w-88 max-w-[calc(100vw-2rem)]">
+                <div class="jp-notification-header sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-2">
                     <flux:heading size="sm"> Notifications </flux:heading>
 
                     <div class="flex items-center gap-1">
                         @if ($this->unreadCount > 0)
-                            <flux:button variant="subtle" size="xs" wire:click="markAllAsRead">
+                            <flux:button
+                                variant="subtle"
+                                size="xs"
+                                class="text-blue-700 dark:text-blue-200"
+                                wire:click="markAllAsRead"
+                            >
                                 Mark all read
                             </flux:button>
                         @endif
 
                         @if ($this->notifications->isNotEmpty())
                             <flux:modal.trigger :name="'clear-notifications-'.$this->getId()">
-                                <flux:button variant="subtle" size="xs" icon="trash"> Clear all </flux:button>
+                                <flux:button
+                                    variant="subtle"
+                                    size="xs"
+                                    icon="trash"
+                                    class="text-blue-700 dark:text-blue-200"
+                                >
+                                    Clear all
+                                </flux:button>
                             </flux:modal.trigger>
                         @endif
                     </div>
@@ -143,26 +155,26 @@ new class extends Component
                 @forelse ($this->notifications as $notification)
                     <div
                         wire:key="notification-{{ $notification->id }}"
-                        class="px-2 py-3 {{ $notification->read_at ? 'opacity-60' : 'bg-zinc-50 dark:bg-zinc-800' }}"
+                        class="mx-1 my-1 rounded-xl px-3 py-3 {{ $notification->read_at ? 'opacity-75' : 'bg-blue-50/80 dark:bg-blue-400/10' }}"
                     >
                         <div class="flex items-start gap-2">
                             <div class="min-w-0 flex-1">
                                 <button
                                     type="button"
                                     wire:click="openApplication('{{ $notification->id }}')"
-                                    class="min-w-0 flex-1 text-left"
+                                    class="w-full min-w-0 text-left"
                                 >
                                     <flux:text class="text-sm">
                                         {{ $notification->data['message'] ?? 'You have a new notification.' }}
                                     </flux:text>
 
                                     @if (! empty($notification->data['company_name']))
-                                        <flux:text class="mt-1 text-xs text-zinc-500">
+                                        <flux:text class="mt-1 text-xs text-zinc-500 dark:text-blue-200/80">
                                             {{ $notification->data['company_name'] }}
                                         </flux:text>
                                     @endif
 
-                                    <flux:text class="mt-1 text-xs text-zinc-400">
+                                    <flux:text class="mt-1 text-xs text-zinc-400 dark:text-blue-200/65">
                                         {{ $notification->created_at->diffForHumans() }}
                                     </flux:text>
                                 </button>
@@ -172,6 +184,7 @@ new class extends Component
                                 <flux:button
                                     variant="subtle"
                                     size="xs"
+                                    class="text-blue-700 dark:text-blue-200"
                                     wire:click="markAsRead('{{ $notification->id }}')"
                                 >
                                     Mark read
@@ -180,10 +193,12 @@ new class extends Component
                         </div>
                     </div>
                 @empty
-                    <div class="px-4 py-8 text-center">
-                        <flux:icon name="bell" class="mx-auto mb-2 size-6 text-zinc-400" />
+                    <div class="px-4 py-10 text-center">
+                        <div class="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-400/15">
+                            <flux:icon name="bell" class="size-5 text-blue-700 dark:text-blue-200" />
+                        </div>
 
-                        <flux:text class="text-sm text-zinc-500"> No notifications yet. </flux:text>
+                        <flux:text class="text-sm"> No notifications yet. </flux:text>
                     </div>
                 @endforelse
             </flux:menu>

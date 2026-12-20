@@ -23,4 +23,13 @@ class JobApplicationPolicy
     {
         return $user->isEmployee() && $user->hasVerifiedEmail() && $job->status === JobStatus::Published;
     }
+
+    public function updateStatus(User $user, JobApplication $jobApplication): bool
+    {
+        return $user->isEmployer()
+            && $user->hasVerifiedEmail()
+            && $jobApplication->job()
+                ->whereHas('company', fn ($query) => $query->where('user_id', $user->id))
+                ->exists();
+    }
 }
