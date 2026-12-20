@@ -20,6 +20,7 @@
                         <flux:button :href="route('register')" variant="primary" wire:navigate>Register</flux:button>
                     @endif
                 @endauth
+                <x-ui.theme-toggle />
             </nav>
         </header>
 
@@ -27,8 +28,6 @@
             {{ $slot }}
         </main>
     </div>
-
-    <x-ui.theme-toggle />
 
     @fluxScripts
 </body>

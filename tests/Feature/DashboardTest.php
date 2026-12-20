@@ -24,6 +24,7 @@ class DashboardTest extends TestCase
         $response = $this->get(route('dashboard'));
         $response->assertOk()
             ->assertSee('Apply for permission to publish jobs.')
+            ->assertDontSee('Review applications for your jobs.')
             ->assertDontSee('Manage your company profiles.')
             ->assertDontSee('Review requests for employer access.');
     }
@@ -35,6 +36,8 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Manage your company profiles.')
             ->assertSee('Create and manage your job listings.')
+            ->assertSee('Review applications for your jobs.')
+            ->assertSee(route('incoming-applications.index'))
             ->assertDontSee('Review requests for employer access.');
     }
 
@@ -44,6 +47,7 @@ class DashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Review requests for employer access.')
+            ->assertDontSee('Review applications for your jobs.')
             ->assertDontSee('Manage your company profiles.');
     }
 }

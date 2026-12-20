@@ -60,7 +60,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
     }
 };
 ?>
-<div class="w-full max-w-4xl space-y-6">
+<div class="mx-auto w-full max-w-4xl space-y-6">
     <x-ui.page-heading title="Employer Applications" description="Manage your applications for employer access." />
 
     @if (session('success'))
@@ -103,16 +103,17 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
         <flux:heading size="lg">Your applications</flux:heading>
 
         @forelse ($this->applications as $application)
-            <x-ui.panel wire:key="application-{{ $application->id }}" class="space-y-3">
+            <x-ui.panel wire:key="application-{{ $application->id }}" class="jp-panel-hover relative space-y-3">
+                <a
+                    href="{{ route('employer-applications.show', $application) }}"
+                    wire:navigate
+                    aria-label="View application for {{ $application->company_name }}"
+                    class="focus-visible:outline-accent absolute inset-0 rounded-[1.5rem] focus-visible:outline-3 focus-visible:outline-offset-3"
+                ></a>
+
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <flux:link
-                            :href="route('employer-applications.show', $application)"
-                            wire:navigate
-                            class="font-medium"
-                        >
-                            {{ $application->company_name }}
-                        </flux:link>
+                        <span class="font-medium">{{ $application->company_name }}</span>
 
                         <flux:text class="mt-3 text-sm">
                             Submitted {{ $application->created_at->format('M d, Y') }}
@@ -123,7 +124,12 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
                 </div>
 
                 @if ($application->company_website)
-                    <flux:link href="{{ $application->company_website }}" target="_blank" rel="noopener noreferrer">
+                    <flux:link
+                        href="{{ $application->company_website }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="relative z-10"
+                    >
                         {{ $application->company_website }}
                     </flux:link>
                 @endif

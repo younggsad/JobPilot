@@ -49,6 +49,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('jobs/create', 'pages::jobs.create')->name('jobs.create');
         Route::livewire('jobs/{job}', 'pages::jobs.show')->name('jobs.show');
         Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')->name('jobs.edit');
+
+        Route::livewire(
+            'incoming-applications',
+            'pages::incoming-applications.index'
+        )->name('incoming-applications.index');
+        Route::livewire(
+            'incoming-applications/{application}',
+            'pages::incoming-applications.show'
+        )->name('incoming-applications.show');
     });
 
     Route::middleware('role:employee')->group(function () {
