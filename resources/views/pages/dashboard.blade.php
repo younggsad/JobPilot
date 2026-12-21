@@ -1,13 +1,65 @@
 <?php
 
+use App\Enums\EmployerApplicationStatus;
+use App\Enums\JobApplicationStatus;
+use App\Enums\JobStatus;
+use App\Models\EmployerApplication;
+use App\Models\Job;
+use App\Models\JobApplication;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Layout('layouts.app'), Title('Dashboard')] class extends Component {}; ?>
+new #[Layout('layouts.app'), Title('Dashboard')] class extends Component
+{
+    /** @return array<int, array{label: string, value: int}> */
+    #[Computed]
+    public function metrics(): array
+    {
+        $user = auth()->user();
+
+        if ($user->isAdmin()) {
+            return [
+                ['label' => 'Pending employer requests', 'value' => EmployerApplication::query()->where('status', EmployerApplicationStatus::Pending)->count()],
+            ];
+        }
+
+        if ($user->isEmployer()) {
+            return [
+                ['label' => 'Companies', 'value' => $user->companies()->count()],
+                ['label' => 'Published jobs', 'value' => Job::query()
+                    ->where('status', JobStatus::Published)
+                    ->whereHas('company', fn ($query) => $query->where('user_id', $user->id))
+                    ->count()],
+                ['label' => 'New applications', 'value' => JobApplication::query()
+                    ->where('status', JobApplicationStatus::Submitted)
+                    ->whereHas('job.company', fn ($query) => $query->where('user_id', $user->id))
+                    ->count()],
+            ];
+        }
+
+        return [
+            ['label' => 'My applications', 'value' => $user->jobApplications()->count()],
+            ['label' => 'In progress', 'value' => $user->jobApplications()->whereIn('status', [
+                JobApplicationStatus::InReview,
+                JobApplicationStatus::Interview,
+            ])->count()],
+        ];
+    }
+}; ?>
 
 <div class="w-full space-y-6">
     <x-ui.page-heading :title="'Welcome, '.auth()->user()->name" description="Manage your activity on JobPilot." />
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach ($this->metrics as $metric)
+            <div class="jp-panel rounded-3xl p-5 sm:p-6">
+                <flux:text class="text-sm">{{ $metric['label'] }}</flux:text>
+                <flux:heading size="xl" class="mt-2">{{ $metric['value'] }}</flux:heading>
+            </div>
+        @endforeach
+    </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
         @if (auth()->user()->isAdmin())

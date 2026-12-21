@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\JobApplication;
 use App\Models\User;
+use App\Notifications\JobApplicationStatusChanged;
+use App\Notifications\JobApplicationSubmitted;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -52,9 +55,9 @@ new class extends Component
     }
 
     /**
-     * Open the employer application linked to a notification.
+     * Open the record linked to a notification.
      */
-    public function openApplication(string $notificationId): void
+    public function openNotification(string $notificationId): void
     {
         $notification = $this->currentUser()
             ->notifications()
@@ -65,16 +68,29 @@ new class extends Component
 
         abort_if($applicationId === null, 404);
 
-        $application = $this->currentUser()
-            ->employerApplications()
-            ->findOrFail($applicationId);
+        if ($notification->type === JobApplicationSubmitted::class) {
+            $application = JobApplication::query()
+                ->whereHas('job.company', fn ($query) => $query->where('user_id', $this->currentUser()->id))
+                ->findOrFail($applicationId);
+            $route = 'incoming-applications.show';
+        } elseif ($notification->type === JobApplicationStatusChanged::class) {
+            $application = $this->currentUser()
+                ->jobApplications()
+                ->findOrFail($applicationId);
+            $route = 'applications.show';
+        } else {
+            $application = $this->currentUser()
+                ->employerApplications()
+                ->findOrFail($applicationId);
+            $route = 'employer-applications.show';
+        }
 
         $notification->markAsRead();
 
         unset($this->notifications, $this->unreadCount);
 
         $this->redirectRoute(
-            'employer-applications.show',
+            $route,
             ['application' => $application],
             navigate: true
         );
@@ -161,7 +177,7 @@ new class extends Component
                             <div class="min-w-0 flex-1">
                                 <button
                                     type="button"
-                                    wire:click="openApplication('{{ $notification->id }}')"
+                                    wire:click="openNotification('{{ $notification->id }}')"
                                     class="w-full min-w-0 text-left"
                                 >
                                     <flux:text class="text-sm">
@@ -171,6 +187,12 @@ new class extends Component
                                     @if (! empty($notification->data['company_name']))
                                         <flux:text class="mt-1 text-xs text-zinc-500 dark:text-blue-200/80">
                                             {{ $notification->data['company_name'] }}
+                                        </flux:text>
+                                    @endif
+
+                                    @if (! empty($notification->data['job_title']))
+                                        <flux:text class="mt-1 text-xs text-zinc-500 dark:text-blue-200/80">
+                                            {{ $notification->data['job_title'] }}
                                         </flux:text>
                                     @endif
 

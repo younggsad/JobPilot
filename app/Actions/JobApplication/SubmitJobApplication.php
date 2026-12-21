@@ -5,6 +5,7 @@ namespace App\Actions\JobApplication;
 use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
+use App\Notifications\JobApplicationSubmitted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -30,10 +31,18 @@ class SubmitJobApplication
                 ]);
             }
 
-            return $user->jobApplications()->create([
+            $application = $user->jobApplications()->create([
                 'job_id' => $lockedJob->id,
                 'cover_letter' => $validated['cover_letter'],
             ]);
+
+            $lockedJob->load('company.user');
+            $lockedJob->company->user->notify(new JobApplicationSubmitted(
+                applicationId: $application->id,
+                jobTitle: $lockedJob->title,
+            ));
+
+            return $application;
         }, attempts: 3);
     }
 }

@@ -5,6 +5,8 @@ namespace Tests\Feature\Notifications;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\User;
 use App\Notifications\EmployerApplicationReceived;
+use App\Notifications\JobApplicationStatusChanged;
+use App\Notifications\JobApplicationSubmitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
@@ -63,7 +65,7 @@ class NotificationDropdownTest extends TestCase
 
         Livewire::actingAs($user)
             ->test('notifications.notification-dropdown')
-            ->call('openApplication', $notification->id)
+            ->call('openNotification', $notification->id)
             ->assertRedirect(route('employer-applications.show', $application));
 
         $this->assertNotNull($notification->fresh()->read_at);
@@ -82,10 +84,39 @@ class NotificationDropdownTest extends TestCase
 
         Livewire::actingAs($user)
             ->test('notifications.notification-dropdown')
-            ->call('openApplication', $other->id)
+            ->call('openNotification', $other->id)
             ->assertNotFound();
 
         $this->assertNull($other->fresh()->read_at);
+    }
+
+    public function test_job_application_notifications_open_only_the_recipient_record(): void
+    {
+        $employer = User::factory()->employer()->create();
+        $employee = User::factory()->employee()->create();
+        $otherEmployer = User::factory()->employer()->create();
+        $job = $employer->companies()->create(['name' => 'Acme'])->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $application = $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $incoming = $this->createJobNotification($employer, JobApplicationSubmitted::class, $application->id);
+        $status = $this->createJobNotification($employee, JobApplicationStatusChanged::class, $application->id);
+        $forged = $this->createJobNotification($otherEmployer, JobApplicationSubmitted::class, $application->id);
+
+        Livewire::actingAs($employer)->test('notifications.notification-dropdown')
+            ->call('openNotification', $incoming->id)
+            ->assertRedirect(route('incoming-applications.show', $application));
+        Livewire::actingAs($employee)->test('notifications.notification-dropdown')
+            ->call('openNotification', $status->id)
+            ->assertRedirect(route('applications.show', $application));
+        Livewire::actingAs($otherEmployer)->test('notifications.notification-dropdown')
+            ->call('openNotification', $forged->id)
+            ->assertNotFound();
+
+        $this->assertNotNull($incoming->fresh()->read_at);
+        $this->assertNotNull($status->fresh()->read_at);
+        $this->assertNull($forged->fresh()->read_at);
     }
 
     #[DataProvider('notificationActions')]
@@ -100,7 +131,7 @@ class NotificationDropdownTest extends TestCase
     {
         return [
             'mark one' => ['markAsRead', ['unknown-id']],
-            'open application' => ['openApplication', ['unknown-id']],
+            'open application' => ['openNotification', ['unknown-id']],
             'mark all' => ['markAllAsRead', []],
             'clear all' => ['deleteAll', []],
         ];
@@ -115,6 +146,19 @@ class NotificationDropdownTest extends TestCase
                 'application_id' => $applicationId,
                 'company_name' => 'Acme',
                 'message' => 'Application received.',
+            ],
+        ]);
+    }
+
+    private function createJobNotification(User $user, string $type, int $applicationId): DatabaseNotification
+    {
+        return $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => $type,
+            'data' => [
+                'application_id' => $applicationId,
+                'job_title' => 'Developer',
+                'message' => 'Application update.',
             ],
         ]);
     }

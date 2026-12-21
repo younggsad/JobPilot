@@ -6,8 +6,10 @@ use App\Actions\JobApplication\SubmitJobApplication;
 use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\User;
+use App\Notifications\JobApplicationSubmitted;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -17,6 +19,7 @@ class SubmitJobApplicationTest extends TestCase
 
     public function test_employee_can_submit_once_for_a_published_job(): void
     {
+        Notification::fake();
         $job = $this->createJob();
         $employee = User::factory()->employee()->create();
 
@@ -38,6 +41,8 @@ class SubmitJobApplicationTest extends TestCase
         }
 
         $this->assertDatabaseCount('job_applications', 1);
+        Notification::assertSentToTimes($job->company->user, JobApplicationSubmitted::class, 1);
+        Notification::assertNotSentTo($employee, JobApplicationSubmitted::class);
     }
 
     public function test_job_status_is_rechecked_when_submitting(): void

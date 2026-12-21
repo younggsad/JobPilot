@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\EmployerApplication\CancelEmployerApplication;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\EmployerApplication;
 use Livewire\Attributes\Layout;
@@ -19,16 +20,9 @@ new #[Layout('layouts.app'), Title('Application Details')] class extends Compone
             ->findOrFail($application->id);
     }
 
-    public function cancel(): void
+    public function cancel(CancelEmployerApplication $action): void
     {
-        abort_unless(
-            $this->application->status === EmployerApplicationStatus::Pending,
-            403
-        );
-
-        $this->application->update([
-            'status' => EmployerApplicationStatus::Cancelled,
-        ]);
+        $action->execute(auth()->user(), $this->application);
 
         session()->flash('success', 'Employer application cancelled successfully.');
 

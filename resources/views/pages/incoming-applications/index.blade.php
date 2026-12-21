@@ -31,7 +31,7 @@ new #[Layout('layouts.app'), Title('Incoming Applications')] class extends Compo
             href="{{ route('incoming-applications.show', $application) }}"
             wire:navigate
             wire:key="application-{{ $application->id }}"
-            class="jp-panel jp-panel-hover block rounded-[1.5rem] p-6 sm:p-7"
+            class="jp-panel jp-panel-hover block rounded-3xl p-6 sm:p-7"
         >
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
