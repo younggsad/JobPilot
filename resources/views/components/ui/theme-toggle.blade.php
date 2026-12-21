@@ -1,6 +1,6 @@
 <button
     type="button"
-    class="jp-glass jp-theme-toggle flex size-10 shrink-0 items-center justify-center rounded-full text-blue-700 dark:text-blue-100"
+    class="jp-glass jp-theme-toggle flex size-11 shrink-0 items-center justify-center rounded-full text-blue-700 dark:text-blue-100"
     aria-label="Toggle color theme"
     title="Toggle color theme"
     x-data
