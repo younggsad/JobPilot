@@ -23,25 +23,27 @@ class CreateEmployerApplication
     public function execute(User $user, array $data): EmployerApplication
     {
         return DB::transaction(function () use ($user, $data): EmployerApplication {
-            if (! $user->canSubmitEmployerApplication()) {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if (! $lockedUser->canSubmitEmployerApplication()) {
                 throw ValidationException::withMessages([
                     'role' => 'You cannot submit a new employer application.',
                 ]);
             }
 
-            $application = $user->employerApplications()->create([
+            $application = $lockedUser->employerApplications()->create([
                 'company_name' => $data['company_name'],
                 'company_website' => $data['company_website'] ?? null,
                 'description' => $data['description'] ?? null,
                 'status' => EmployerApplicationStatus::Pending,
             ]);
 
-            $user->notify(new EmployerApplicationReceived(
+            $lockedUser->notify(new EmployerApplicationReceived(
                 applicationId: $application->id,
                 companyName: $application->company_name,
             ));
 
             return $application;
-        });
+        }, attempts: 3);
     }
 }

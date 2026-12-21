@@ -5,6 +5,7 @@ namespace App\Actions\EmployerApplication;
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\EmployerApplication;
+use App\Models\User;
 use App\Notifications\EmployerApplicationReviewed;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
@@ -24,9 +25,9 @@ class ReviewEmployerApplication
             );
         }
 
-        if ($status === EmployerApplicationStatus::Pending) {
+        if (! in_array($status, [EmployerApplicationStatus::Approved, EmployerApplicationStatus::Rejected], true)) {
             throw ValidationException::withMessages([
-                'status' => 'An application cannot be reviewed with pending status.',
+                'status' => 'This review result is not allowed.',
             ]);
         }
 
@@ -44,9 +45,17 @@ class ReviewEmployerApplication
             $status,
             $rejectionReason,
         ): EmployerApplication {
+            $ownerId = EmployerApplication::query()->findOrFail($application->id)->user_id;
+            $user = User::query()->lockForUpdate()->findOrFail($ownerId);
             $application = EmployerApplication::query()
                 ->lockForUpdate()
                 ->findOrFail($application->id);
+
+            if ($user->isEmployer()) {
+                throw ValidationException::withMessages([
+                    'application' => 'This user already has employer access.',
+                ]);
+            }
 
             if ($application->status !== EmployerApplicationStatus::Pending) {
                 throw ValidationException::withMessages([
@@ -63,12 +72,11 @@ class ReviewEmployerApplication
             $application->save();
 
             if ($status === EmployerApplicationStatus::Approved) {
-                $user = $application->user;
                 $user->role = UserRole::Employer;
                 $user->save();
             }
 
-            $application->user->notify(new EmployerApplicationReviewed(
+            $user->notify(new EmployerApplicationReviewed(
                 applicationId: $application->id,
                 companyName: $application->company_name,
                 status: $application->status,
@@ -76,6 +84,6 @@ class ReviewEmployerApplication
             ));
 
             return $application;
-        });
+        }, attempts: 3);
     }
 }

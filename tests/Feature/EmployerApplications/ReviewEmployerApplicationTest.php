@@ -191,6 +191,46 @@ class ReviewEmployerApplicationTest extends TestCase
         );
     }
 
+    public function test_it_does_not_allow_cancelled_as_a_review_result(): void
+    {
+        $this->signInAsAdmin();
+        Notification::fake();
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        try {
+            app(ReviewEmployerApplication::class)->execute($application, EmployerApplicationStatus::Cancelled);
+            $this->fail('Cancellation was accepted as an administrative decision.');
+        } catch (ValidationException) {
+            $this->assertSame(EmployerApplicationStatus::Pending, $application->fresh()->status);
+            Notification::assertNothingSent();
+        }
+    }
+
+    public function test_it_does_not_review_a_pending_application_after_user_becomes_employer(): void
+    {
+        $this->signInAsAdmin();
+        Notification::fake();
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme Inc.',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+        $user->role = UserRole::Employer;
+        $user->save();
+
+        try {
+            app(ReviewEmployerApplication::class)->execute($application, EmployerApplicationStatus::Approved);
+            $this->fail('A stale pending application was approved.');
+        } catch (ValidationException) {
+            $this->assertSame(EmployerApplicationStatus::Pending, $application->fresh()->status);
+            Notification::assertNothingSent();
+        }
+    }
+
     public function test_employee_cannot_review_an_employer_application(): void
     {
         $employee = User::factory()->employee()->create();

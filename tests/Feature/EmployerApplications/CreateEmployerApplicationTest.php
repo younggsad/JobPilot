@@ -4,6 +4,7 @@ namespace Tests\Feature\EmployerApplications;
 
 use App\Actions\EmployerApplication\CreateEmployerApplication;
 use App\Enums\EmployerApplicationStatus;
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\EmployerApplicationReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -106,5 +107,19 @@ class CreateEmployerApplicationTest extends TestCase
         );
 
         $this->assertDatabaseCount('employer_applications', 2);
+    }
+
+    public function test_it_rechecks_the_current_role_from_the_database(): void
+    {
+        $user = User::factory()->employee()->create();
+        $staleUser = User::query()->findOrFail($user->id);
+        $user->role = UserRole::Employer;
+        $user->save();
+
+        $this->expectException(ValidationException::class);
+
+        app(CreateEmployerApplication::class)->execute($staleUser, [
+            'company_name' => 'Another Company',
+        ]);
     }
 }

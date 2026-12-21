@@ -7,8 +7,10 @@ use App\Enums\JobApplicationStatus;
 use App\Enums\JobStatus;
 use App\Models\JobApplication;
 use App\Models\User;
+use App\Notifications\JobApplicationStatusChanged;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -18,6 +20,7 @@ class UpdateJobApplicationStatusTest extends TestCase
 
     public function test_employer_can_advance_own_application_through_agreed_statuses(): void
     {
+        Notification::fake();
         $employer = User::factory()->employer()->create();
         $application = $this->createApplicationFor($employer);
         $action = app(UpdateJobApplicationStatus::class);
@@ -28,6 +31,9 @@ class UpdateJobApplicationStatusTest extends TestCase
             $this->assertSame($status, $result->status);
             $this->assertSame($status, $application->refresh()->status);
         }
+
+        Notification::assertSentToTimes($application->user, JobApplicationStatusChanged::class, 3);
+        Notification::assertNotSentTo($employer, JobApplicationStatusChanged::class);
     }
 
     public function test_other_employer_cannot_change_status(): void
