@@ -289,7 +289,14 @@ $prompt = @"
     }
 
     # 8. Parse and validate Gemini response
-    $jsonStart = $geminiText.IndexOf('{')
+    # Gemini may return an earlier partial JSON object before its final answer.
+    # Select the last object that starts with the required PR fields.
+    $jsonStarts = [regex]::Matches($geminiText, '(?s)\{\s*"title"\s*:')
+    $jsonStart = if ($jsonStarts.Count -gt 0) {
+        $jsonStarts[$jsonStarts.Count - 1].Index
+    } else {
+        -1
+    }
     $jsonEnd = $geminiText.LastIndexOf('}')
 
     if ($jsonStart -lt 0 -or $jsonEnd -le $jsonStart) {
