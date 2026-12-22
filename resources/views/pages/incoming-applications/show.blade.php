@@ -18,6 +18,7 @@ new #[Layout('layouts.app'), Title('Incoming Application')] class extends Compon
     public function mount(JobApplication $application): void
     {
         $this->application = JobApplication::query()
+            ->visible()
             ->whereHas('job.company', fn ($query) => $query->where('user_id', auth()->id()))
             ->with(['job.company', 'user'])
             ->findOrFail($application->id);

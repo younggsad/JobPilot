@@ -43,6 +43,22 @@
                     >
                         Admin Panel
                     </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="users"
+                        :href="route('admin.users.index')"
+                        :current="request()->routeIs('admin.users.*')"
+                        wire:navigate
+                    >
+                        Users
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="building-office"
+                        :href="route('admin.companies.index')"
+                        :current="request()->routeIs('admin.companies.*')"
+                        wire:navigate
+                    >
+                        Manage Companies
+                    </flux:sidebar.item>
                 @else
                     <flux:sidebar.item
                         icon="clipboard-document-list"

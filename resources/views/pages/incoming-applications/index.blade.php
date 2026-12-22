@@ -16,6 +16,7 @@ new #[Layout('layouts.app'), Title('Incoming Applications')] class extends Compo
     public function applications(): LengthAwarePaginator
     {
         return JobApplication::query()
+            ->visible()
             ->whereHas('job.company', fn ($query) => $query->where('user_id', auth()->id()))
             ->with(['job.company', 'user'])
             ->latest()

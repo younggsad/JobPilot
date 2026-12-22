@@ -21,6 +21,7 @@ new #[Layout('layouts.app'), Title('Saved Jobs')] class extends Component
     public function jobs(): LengthAwarePaginator
     {
         return auth()->user()->savedJobs()
+            ->available()
             ->with('company')
             ->orderByPivot('created_at', 'desc')
             ->orderByDesc('job_listings.id')

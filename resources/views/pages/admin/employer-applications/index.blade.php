@@ -33,7 +33,13 @@ new #[Layout('layouts.app'), Title('Manage Employer Applications')] class extend
 
     <div class="space-y-4">
         @forelse ($this->applications as $application)
-            <x-ui.panel wire:key="application-{{ $application->id }}" class="space-y-3">
+            <x-ui.panel wire:key="application-{{ $application->id }}" class="jp-panel-hover relative space-y-4">
+                <a
+                    href="{{ route('admin.employer-applications.show', $application) }}"
+                    wire:navigate
+                    aria-label="Review application for {{ $application->company_name }}"
+                    class="absolute inset-0 z-10 rounded-3xl focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[var(--color-accent)]"
+                ></a>
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <flux:heading size="base"> {{ $application->company_name }} </flux:heading>
@@ -50,24 +56,26 @@ new #[Layout('layouts.app'), Title('Manage Employer Applications')] class extend
                     <x-ui.status-badge :status="$application->status" />
                 </div>
 
-                @if ($application->company_website)
-                    <flux:link href="{{ $application->company_website }}" target="_blank" rel="noopener noreferrer">
-                        {{ $application->company_website }}
-                    </flux:link>
-                @endif
+                <div class="space-y-5">
+                    @if ($application->company_website)
+                        <div class="relative z-20 w-fit">
+                            <flux:link
+                                href="{{ $application->company_website }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                {{ $application->company_website }}
+                            </flux:link>
+                        </div>
+                    @endif
 
-                @if ($application->description)
-                    <flux:text class="text-sm"> {{ $application->description }} </flux:text>
-                @endif
+                    @if ($application->description)
+                        <flux:text class="text-sm"> {{ $application->description }} </flux:text>
+                    @endif
+                </div>
 
                 <div class="flex justify-end">
-                    <flux:button
-                        :href="route('admin.employer-applications.show', $application)"
-                        wire:navigate
-                        variant="primary"
-                    >
-                        Review application
-                    </flux:button>
+                    <span class="font-medium text-blue-700 dark:text-blue-200">Review application</span>
                 </div>
             </x-ui.panel>
         @empty

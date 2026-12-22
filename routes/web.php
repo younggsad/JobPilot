@@ -37,6 +37,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 'employer-applications/{application}',
                 'pages::admin.employer-applications.show'
             )->name('employer-applications.show');
+
+            Route::livewire('users', 'pages::admin.users.index')->name('users.index');
+            Route::livewire('users/{user}', 'pages::admin.users.show')->name('users.show');
+            Route::livewire('companies', 'pages::admin.companies.index')->name('companies.index');
+            Route::livewire('companies/{company}', 'pages::admin.companies.show')->name('companies.show');
         });
 
     Route::middleware('role:employer')->group(function () {

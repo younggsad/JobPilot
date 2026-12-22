@@ -14,6 +14,7 @@ new #[Layout('layouts.app'), Title('Application Details')] class extends Compone
     public function mount(JobApplication $application): void
     {
         $this->application = auth()->user()->jobApplications()
+            ->visible()
             ->with('job.company')
             ->findOrFail($application->id);
 

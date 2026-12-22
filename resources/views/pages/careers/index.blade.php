@@ -70,6 +70,7 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
         $workplaceType = WorkplaceType::tryFrom($this->workplace_type);
 
         $query = Job::query()
+            ->available()
             ->where('status', JobStatus::Published)
             ->with('company');
 

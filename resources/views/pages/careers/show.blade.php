@@ -20,7 +20,7 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
 
     public function mount(Job $job): void
     {
-        abort_unless($job->status === JobStatus::Published, 404);
+        abort_unless($job->status === JobStatus::Published && Job::query()->available()->whereKey($job)->exists(), 404);
 
         $this->job = $job->load('company');
     }
@@ -39,7 +39,7 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
 
     public function saveJob(): void
     {
-        $job = Job::query()->findOrFail($this->job->id);
+        $job = Job::query()->available()->findOrFail($this->job->id);
         $this->authorize('save', $job);
 
         DB::table('saved_jobs')->insertOrIgnore([
