@@ -20,6 +20,7 @@ new #[Layout('layouts.app'), Title('My Applications')] class extends Component
     public function applications(): LengthAwarePaginator
     {
         return auth()->user()->jobApplications()
+            ->visible()
             ->with('job.company')
             ->latest()
             ->paginate(10);

@@ -33,6 +33,17 @@
         --color-accent: #5da8ff;
         --color-accent-content: #9acbff;
         --color-accent-foreground: #071729;
+        --color-zinc-400: #a9bbd5;
+        --color-zinc-500: #90a8c8;
+        --color-zinc-600: #3b5c82;
+        --color-zinc-700: #254468;
+        --color-zinc-800: #1d3657;
+        --color-zinc-900: #172b49;
+        --color-zinc-950: #101e36;
+        --color-stone-400: #a9bbd5;
+        --color-stone-600: #3b5c82;
+        --color-stone-700: #254468;
+        --color-stone-800: #1d3657;
     }
 }
 
@@ -105,6 +116,37 @@ ui-menu.jp-notification-menu {
     padding: .5rem;
 }
 
+@media (max-width: 639px) {
+    .jp-mobile-header button[aria-label="Toggle sidebar"],
+    .jp-mobile-header button[aria-label="Notifications"],
+    .jp-mobile-header button[aria-label="Toggle color theme"],
+    .jp-mobile-header button[data-flux-profile],
+    .jp-guest-header [data-flux-button] {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .jp-guest-header .jp-guest-link { padding-inline: .75rem; }
+
+    ui-menu.jp-notification-menu {
+        position: fixed !important;
+        inset: 50dvh auto auto 50vw !important;
+        transform: translate(-50%, -50%) !important;
+        width: min(22rem, calc(100vw - 2rem));
+        max-height: calc(100dvh - 2rem);
+    }
+
+    dialog[data-modal] {
+        width: calc(100vw - 2rem);
+        min-width: 0;
+        max-width: calc(100vw - 2rem);
+        left: 50vw;
+        right: auto;
+        margin-inline: 0;
+        translate: -50% 0;
+    }
+}
+
 .jp-notification-header { background: var(--jp-surface-strong); }
 
 body.jp-shell {
@@ -139,12 +181,40 @@ body.jp-shell {
 .jp-panel-hover { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
 .jp-panel-hover:hover { transform: translateY(-3px); border-color: rgba(46, 125, 232, .36); box-shadow: 0 25px 55px -32px rgba(29, 90, 177, .46); }
 .jp-panel-hover:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.jp-job-card:hover > .jp-panel-hover,
+.jp-job-card:focus-within > .jp-panel-hover { transform: translateY(-3px); border-color: rgba(46, 125, 232, .36); box-shadow: 0 25px 55px -32px rgba(29, 90, 177, .46); }
+
+.jp-save-button { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.jp-save-button:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(28, 106, 231, .7); }
+.jp-save-button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.jp-save-icon { transition: transform .2s ease; }
+.jp-job-card:hover .jp-save-button,
+.jp-job-card:focus-within .jp-save-button { transform: translateY(-3px); box-shadow: 0 10px 24px -12px rgba(28, 106, 231, .7); }
+.jp-card-action { transition: transform .2s ease; }
+.jp-job-card:hover .jp-card-action,
+.jp-job-card:focus-within .jp-card-action { transform: translateY(-3px); }
+.jp-job-card:hover .jp-save-icon,
+.jp-job-card:focus-within .jp-save-icon { transform: scale(1.1) rotate(-6deg); }
+.jp-save-button[data-saved="true"] .jp-save-icon { animation: jp-save-pop .35s ease-out; }
+
+@keyframes jp-save-pop {
+    0% { transform: scale(.7) rotate(-12deg); }
+    65% { transform: scale(1.18) rotate(5deg); }
+    100% { transform: scale(1) rotate(0); }
+}
 
 .jp-theme-toggle { transition: transform .18s ease, box-shadow .18s ease; }
 .jp-theme-toggle:hover { transform: translateY(-2px); box-shadow: 0 20px 36px -22px rgba(28, 106, 231, .6); }
 .jp-theme-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 
 .jp-main { width: 100%; max-width: 1440px; margin-inline: auto; padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; }
+.jp-main > :first-child, .jp-guest-main > :first-child { margin-inline: auto; }
+
+.jp-sidebar-account ui-dropdown { display: block; width: 100%; min-width: 0; }
+.jp-sidebar-account [data-flux-sidebar-profile] { width: 100%; min-width: 0; }
+.jp-sidebar-account [data-flux-sidebar-profile] > span { min-width: 0; }
+.jp-account-avatar { background-color: #dceaff; color: #1558c6; }
+.dark .jp-account-avatar { background-color: #254468; color: #d6e9ff; }
 
 [data-flux-button]:not([data-flux-button-group] [data-flux-button]) {
     border-radius: 999px;
@@ -158,8 +228,9 @@ body.jp-shell {
 [data-flux-sidebar-item][data-active] { background: rgba(46, 127, 235, .18); color: var(--color-accent-content); }
 
 @media (prefers-reduced-motion: reduce) {
-    .jp-panel-hover, .jp-theme-toggle, [data-flux-button] { transition: none; }
-    .jp-panel-hover:hover, .jp-theme-toggle:hover, [data-flux-button]:hover { transform: none; }
+    .jp-panel-hover, .jp-theme-toggle, .jp-save-button, .jp-save-icon, .jp-card-action, [data-flux-button] { transition: none; }
+    .jp-panel-hover:hover, .jp-job-card:hover > .jp-panel-hover, .jp-job-card:focus-within > .jp-panel-hover, .jp-theme-toggle:hover, .jp-save-button:hover, .jp-job-card:hover .jp-save-button, .jp-job-card:focus-within .jp-save-button, .jp-job-card:hover .jp-save-icon, .jp-job-card:focus-within .jp-save-icon, .jp-job-card:hover .jp-card-action, .jp-job-card:focus-within .jp-card-action, [data-flux-button]:hover { transform: none; }
+    .jp-save-button[data-saved="true"] .jp-save-icon { animation: none; }
 }
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {

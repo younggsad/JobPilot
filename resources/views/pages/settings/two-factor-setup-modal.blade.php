@@ -217,7 +217,7 @@ new class extends Component
             @enderror
 
             <div class="flex justify-center">
-                <div class="relative aspect-square w-64 overflow-hidden rounded-lg border border-stone-200 dark:border-stone-700">
+                <div class="relative aspect-square w-64 max-w-full overflow-hidden rounded-lg border border-stone-200 dark:border-stone-700">
                     @empty($qrCodeSvg)
                         <div class="absolute inset-0 flex animate-pulse items-center justify-center bg-white dark:bg-stone-700">
                             <flux:icon.loading />

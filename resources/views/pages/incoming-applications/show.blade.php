@@ -18,6 +18,7 @@ new #[Layout('layouts.app'), Title('Incoming Application')] class extends Compon
     public function mount(JobApplication $application): void
     {
         $this->application = JobApplication::query()
+            ->visible()
             ->whereHas('job.company', fn ($query) => $query->where('user_id', auth()->id()))
             ->with(['job.company', 'user'])
             ->findOrFail($application->id);
@@ -82,6 +83,27 @@ new #[Layout('layouts.app'), Title('Incoming Application')] class extends Compon
                     <flux:text color="red">{{ $message }}</flux:text>
                 @enderror
             </div>
+        @endif
+    </x-ui.panel>
+
+    <x-ui.panel class="space-y-4">
+        <flux:heading size="lg">Candidate Profile</flux:heading>
+        <flux:text>City: {{ $application->user->city ?: 'Not provided' }}</flux:text>
+        <flux:text>Contact: {{ $application->user->contact_details ?: 'Not provided' }}</flux:text>
+        <div>
+            <flux:heading size="sm">Experience</flux:heading>
+            <flux:text class="mt-2 whitespace-pre-wrap">{{ $application->user->experience_summary ?: 'Not provided' }}</flux:text>
+        </div>
+        <div>
+            <flux:heading size="sm">Skills</flux:heading>
+            <flux:text class="mt-2 whitespace-pre-wrap">{{ $application->user->skills ?: 'Not provided' }}</flux:text>
+        </div>
+        <div>
+            <flux:heading size="sm">Resume</flux:heading>
+            <flux:text class="mt-2 whitespace-pre-wrap">{{ $application->user->resume_text ?: 'Not provided' }}</flux:text>
+        </div>
+        @if ($application->user->resume_path)
+            <flux:button :href="route('resumes.download', $application->user)">View resume PDF</flux:button>
         @endif
     </x-ui.panel>
 </div>

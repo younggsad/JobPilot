@@ -6,6 +6,7 @@ use App\Enums\EmploymentType;
 use App\Enums\JobStatus;
 use App\Enums\WorkplaceType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +27,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Job extends Model
 {
+    /** @param Builder<Job> $query
+     * @return Builder<Job>
+     */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query->whereHas('company', fn (Builder $company) => $company
+            ->whereNull('blocked_at')
+            ->whereHas('user', fn (Builder $owner) => $owner->whereNull('blocked_at')));
+    }
+
     protected $table = 'job_listings';
 
     protected function casts(): array

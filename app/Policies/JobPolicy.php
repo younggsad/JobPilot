@@ -20,7 +20,7 @@ class JobPolicy
 
     public function create(User $user): bool
     {
-        return $user->companies()->exists();
+        return $user->companies()->whereNull('blocked_at')->exists();
     }
 
     public function update(User $user, Job $job): bool
@@ -42,6 +42,14 @@ class JobPolicy
             && $this->ownsJob($user, $job);
     }
 
+    public function save(User $user, Job $job): bool
+    {
+        return $user->isEmployee()
+            && $user->hasVerifiedEmail()
+            && $job->status === JobStatus::Published
+            && Job::query()->available()->whereKey($job)->exists();
+    }
+
     public function delete(User $user, Job $job): bool
     {
         return $this->ownsJob($user, $job);
@@ -51,6 +59,7 @@ class JobPolicy
     {
         return $job->company()
             ->where('user_id', $user->id)
+            ->whereNull('blocked_at')
             ->exists();
     }
 }

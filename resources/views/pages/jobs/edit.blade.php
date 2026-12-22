@@ -39,6 +39,7 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
     {
         return auth()->user()
             ->companies()
+            ->whereNull('blocked_at')
             ->orderBy('name')
             ->get();
     }
@@ -84,6 +85,7 @@ new #[Layout('layouts.app'), Title('Edit Job')] class extends Component
 
         $company = auth()->user()
             ->companies()
+            ->whereNull('blocked_at')
             ->findOrFail($validated['company_id']);
 
         $this->job->update([

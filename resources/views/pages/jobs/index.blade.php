@@ -16,6 +16,7 @@ new #[Layout('layouts.app'), Title('Jobs')] class extends Component
     public function jobs(): LengthAwarePaginator
     {
         return Job::query()
+            ->available()
             ->whereHas('company', function ($query) {
                 $query->where('user_id', auth()->id());
             })
