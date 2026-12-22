@@ -6,6 +6,7 @@ use App\Enums\WorkplaceType;
 use App\Models\Job;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -100,6 +101,48 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
             ->orderByDesc('id')
             ->paginate(20);
     }
+
+    /** @return list<int> */
+    #[Computed]
+    public function savedJobIds(): array
+    {
+        $user = auth()->user();
+
+        if (! $user?->isEmployee() || ! $user->hasVerifiedEmail()) {
+            return [];
+        }
+
+        $jobIds = $this->jobs->getCollection()->modelKeys();
+
+        return $user->savedJobs()
+            ->whereIn('job_listings.id', $jobIds)
+            ->pluck('job_listings.id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    public function toggleSavedJob(int $jobId): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->isEmployee() && $user->hasVerifiedEmail(), 403);
+
+        $job = Job::query()->findOrFail($jobId);
+
+        if ($user->savedJobs()->where('job_listings.id', $job->id)->exists()) {
+            $user->savedJobs()->detach($job->id);
+        } else {
+            $this->authorize('save', $job);
+
+            DB::table('saved_jobs')->insertOrIgnore([
+                'user_id' => $user->id,
+                'job_id' => $job->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        unset($this->savedJobIds);
+    }
 }; ?>
 
 <div class="w-full space-y-6">
@@ -156,7 +199,16 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
     @else
         <div class="space-y-4">
             @foreach ($this->jobs as $job)
-                <x-ui.job-card :job="$job" :href="route('careers.show', $job)" wire:key="job-{{ $job->id }}" />
+                <x-ui.job-card :job="$job" :href="route('careers.show', $job)" wire:key="job-{{ $job->id }}">
+                    @if (auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail())
+                        <x-slot:saveButton>
+                            <x-ui.save-job-button
+                                :saved="in_array($job->id, $this->savedJobIds, true)"
+                                wire:click="toggleSavedJob({{ $job->id }})"
+                            />
+                        </x-slot:saveButton>
+                    @endif
+                </x-ui.job-card>
             @endforeach
         </div>
 

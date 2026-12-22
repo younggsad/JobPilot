@@ -78,29 +78,25 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
 }; ?>
 
 <div class="w-full max-w-3xl space-y-6">
-    <x-ui.back-link :href="route('careers.index')">Back to careers</x-ui.back-link>
+    <div class="flex items-start justify-between gap-3">
+        <x-ui.back-link :href="route('careers.index')">Back to careers</x-ui.back-link>
+
+        @if (auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail())
+            <x-ui.save-job-button
+                :saved="$this->isSaved"
+                wire:click="{{ $this->isSaved ? 'removeSavedJob' : 'saveJob' }}"
+            />
+        @endif
+    </div>
 
     <x-jobs.details :job="$job" />
 
-    @if (auth()->user()?->isEmployee())
-        <x-ui.panel class="space-y-3">
-            <flux:heading size="lg">Save for later</flux:heading>
-
-            @if (! auth()->user()->hasVerifiedEmail())
-                <flux:text>Verify your email before saving jobs.</flux:text>
-            @elseif ($this->isSaved)
-                <flux:text>This job is in your saved list.</flux:text>
-                <div class="flex flex-wrap gap-2">
-                    <flux:button wire:click="removeSavedJob" wire:loading.attr="disabled"
-                        >Remove from saved</flux:button>
-                    <flux:button :href="route('saved-jobs.index')" variant="ghost" wire:navigate
-                        >View saved jobs</flux:button>
-                </div>
-            @else
-                <flux:text>Keep this job in your personal list without applying.</flux:text>
-                <flux:button wire:click="saveJob" wire:loading.attr="disabled">Save job</flux:button>
-            @endif
-        </x-ui.panel>
+    @if (auth()->user()?->isEmployee() && $this->isSaved)
+        <div class="pt-2">
+            <flux:button :href="route('saved-jobs.index')" variant="ghost" icon="bookmark" wire:navigate>
+                View saved jobs
+            </flux:button>
+        </div>
     @endif
 
     @guest

@@ -40,33 +40,40 @@ new #[Layout('layouts.app'), Title('Saved Jobs')] class extends Component
     <x-ui.page-heading title="Saved Jobs" description="Jobs you want to revisit later." />
 
     @forelse ($this->jobs as $job)
-        <x-ui.panel wire:key="saved-job-{{ $job->id }}" class="space-y-4">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0 space-y-1">
-                    @if ($job->status === JobStatus::Published)
-                        <flux:link :href="route('careers.show', $job)" wire:navigate class="font-medium">
-                            {{ $job->title }}
-                        </flux:link>
-                    @else
+        @if ($job->status === JobStatus::Published)
+            <x-ui.job-card
+                :job="$job"
+                :href="route('careers.show', $job)"
+                :show-status="true"
+                wire:key="saved-job-{{ $job->id }}"
+            >
+                <x-slot:cardAction>
+                    <flux:button wire:click="remove({{ $job->id }})" wire:loading.attr="disabled" variant="ghost">
+                        Remove
+                    </flux:button>
+                </x-slot:cardAction>
+            </x-ui.job-card>
+        @else
+            <x-ui.panel wire:key="saved-job-{{ $job->id }}" class="space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
                         <flux:heading size="lg">{{ $job->title }}</flux:heading>
-                    @endif
-                    <flux:text>{{ $job->company->name }}</flux:text>
+                        <flux:text>{{ $job->company->name }}</flux:text>
+                    </div>
+
+                    <x-ui.status-badge :status="$job->status" />
                 </div>
 
-                <x-ui.status-badge :status="$job->status" />
-            </div>
-
-            @if ($job->status !== JobStatus::Published)
                 <flux:text>This job is no longer accepting applications.</flux:text>
-            @endif
 
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <x-ui.job-meta :job="$job" />
-                <flux:button wire:click="remove({{ $job->id }})" wire:loading.attr="disabled" variant="ghost">
-                    Remove
-                </flux:button>
-            </div>
-        </x-ui.panel>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <x-ui.job-meta :job="$job" />
+                    <flux:button wire:click="remove({{ $job->id }})" wire:loading.attr="disabled" variant="ghost">
+                        Remove
+                    </flux:button>
+                </div>
+            </x-ui.panel>
+        @endif
     @empty
         <x-ui.empty-state
             title="No saved jobs yet"
