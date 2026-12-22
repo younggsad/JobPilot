@@ -98,6 +98,14 @@
                         </flux:sidebar.item>
                     @elseif (auth()->user()->isEmployee())
                         <flux:sidebar.item
+                            icon="identification"
+                            :href="route('candidate-profile.edit')"
+                            :current="request()->routeIs('candidate-profile.*')"
+                            wire:navigate
+                        >
+                            Candidate Profile
+                        </flux:sidebar.item>
+                        <flux:sidebar.item
                             icon="bookmark"
                             :href="route('saved-jobs.index')"
                             :current="request()->routeIs('saved-jobs.*')"
@@ -142,17 +150,17 @@
             <x-ui.theme-toggle />
 
             <flux:dropdown position="top" align="end">
-                <flux:profile :initials="auth()->user()->initials()" icon-trailing="chevron-down" />
+                <flux:profile icon-trailing="chevron-down" aria-label="Account menu">
+                    <x-slot:avatar>
+                        <x-ui.account-avatar :user="auth()->user()" />
+                    </x-slot:avatar>
+                </flux:profile>
 
                 <flux:menu class="jp-account-menu">
                     <flux:menu.radio.group>
                         <div class="p-0 text-sm font-normal">
                             <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                                <flux:avatar
-                                    :name="auth()->user()->name"
-                                    :initials="auth()->user()->initials()"
-                                    color="blue"
-                                />
+                                <x-ui.account-avatar :user="auth()->user()" />
 
                                 <div class="grid flex-1 text-start text-sm leading-tight">
                                     <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>

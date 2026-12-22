@@ -85,7 +85,7 @@ new #[Title('Profile settings')] class extends Component
     /* @end-chisel-email-verification */
 }; ?>
 
-<section class="w-full">
+<section class="w-full max-w-5xl">
     @include('partials.settings-heading')
 
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>

@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\JobStatus;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class CandidateProfileTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_candidate_can_update_profile_and_manage_private_pdf(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create();
+
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')
+            ->set('name', 'Candidate Name')
+            ->set('city', 'Berlin')
+            ->set('skills', 'Laravel')
+            ->set('resume_text', 'Experience building applications')
+            ->set('resumeUpload', UploadedFile::fake()->create('resume.pdf', 100, 'application/pdf'))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $candidate->refresh();
+        $this->assertSame('Berlin', $candidate->city);
+        Storage::disk('local')->assertExists($candidate->resume_path);
+        $this->actingAs($candidate)->get(route('resumes.download', $candidate))->assertOk();
+
+        $oldPath = $candidate->resume_path;
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')
+            ->set('resumeUpload', UploadedFile::fake()->create('new-resume.pdf', 100, 'application/pdf'))
+            ->call('save')->assertHasNoErrors();
+        $candidate->refresh();
+        $this->assertNotSame($oldPath, $candidate->resume_path);
+        Storage::disk('local')->assertMissing($oldPath);
+        Storage::disk('local')->assertExists($candidate->resume_path);
+
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')->call('deleteResume');
+        Storage::disk('local')->assertMissing($candidate->resume_path);
+        $this->assertNull($candidate->fresh()->resume_path);
+    }
+
+    public function test_non_pdf_upload_is_rejected(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create();
+
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')
+            ->set('resumeUpload', UploadedFile::fake()->create('resume.txt', 10, 'text/plain'))
+            ->call('save')->assertHasErrors(['resumeUpload']);
+
+        $this->assertNull($candidate->fresh()->resume_path);
+    }
+
+    public function test_deleting_account_removes_private_pdf(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create();
+        Storage::disk('local')->put('resumes/candidate.pdf', '%PDF-1.4');
+        $candidate->forceFill(['resume_path' => 'resumes/candidate.pdf'])->save();
+
+        $candidate->delete();
+
+        Storage::disk('local')->assertMissing('resumes/candidate.pdf');
+    }
+
+    public function test_only_employer_with_own_application_can_see_current_profile_and_pdf(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->employer()->create();
+        $stranger = User::factory()->employer()->create();
+        $candidate = User::factory()->employee()->create();
+        $job = $owner->companies()->create(['name' => 'Acme'])->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote',
+            'status' => JobStatus::Published,
+        ]);
+        $application = $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        Storage::disk('local')->put('resumes/candidate.pdf', '%PDF-1.4');
+        $candidate->forceFill(['resume_path' => 'resumes/candidate.pdf', 'skills' => 'Laravel'])->save();
+
+        $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertOk()->assertSee('Laravel');
+        $this->get(route('resumes.download', $candidate))->assertOk();
+        $this->actingAs($stranger)->get(route('resumes.download', $candidate))->assertNotFound();
+        $this->get(route('incoming-applications.show', $application))->assertNotFound();
+
+        $candidate->forceFill(['skills' => 'Livewire'])->save();
+        $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertSee('Livewire');
+    }
+}

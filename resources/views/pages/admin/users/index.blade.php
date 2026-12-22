@@ -29,12 +29,15 @@ new #[Layout('layouts.app'), Title('Manage Users')] class extends Component
                 wire:key="user-{{ $user->id }}"
                 class="jp-panel jp-panel-hover flex flex-wrap items-center justify-between gap-4 rounded-3xl p-6 text-inherit no-underline sm:p-7"
             >
-                <div class="min-w-0">
-                    <flux:heading size="base">{{ $user->name }}</flux:heading>
-                    <flux:text>{{ $user->email }} · {{ $user->role->value }}</flux:text>
-                    @if ($user->blocked_at)
-                        <flux:text class="text-red-600">Blocked</flux:text>
-                    @endif
+                <div class="flex min-w-0 items-center gap-3">
+                    <x-ui.account-avatar :user="$user" />
+                    <div class="min-w-0">
+                        <flux:heading size="base">{{ $user->name }}</flux:heading>
+                        <flux:text>{{ $user->email }} · {{ $user->role->value }}</flux:text>
+                        @if ($user->blocked_at)
+                            <flux:text class="text-red-600">Blocked</flux:text>
+                        @endif
+                    </div>
                 </div>
                 <span class="font-medium text-blue-700 dark:text-blue-200">View details</span>
             </a>

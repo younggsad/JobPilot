@@ -208,10 +208,13 @@ body.jp-shell {
 .jp-theme-toggle:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 
 .jp-main { width: 100%; max-width: 1440px; margin-inline: auto; padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; }
+.jp-main > :first-child, .jp-guest-main > :first-child { margin-inline: auto; }
 
 .jp-sidebar-account ui-dropdown { display: block; width: 100%; min-width: 0; }
 .jp-sidebar-account [data-flux-sidebar-profile] { width: 100%; min-width: 0; }
 .jp-sidebar-account [data-flux-sidebar-profile] > span { min-width: 0; }
+.jp-account-avatar { background-color: #dceaff; color: #1558c6; }
+.dark .jp-account-avatar { background-color: #254468; color: #d6e9ff; }
 
 [data-flux-button]:not([data-flux-button-group] [data-flux-button]) {
     border-radius: 999px;

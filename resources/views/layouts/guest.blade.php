@@ -32,7 +32,7 @@
             <div class="order-2 sm:order-3 sm:ms-2"><x-ui.theme-toggle /></div>
         </header>
 
-        <main class="{{ $landing ? 'flex flex-1 items-center py-4 sm:py-6' : 'flex-1 py-10 sm:py-16' }}">
+        <main class="jp-guest-main {{ $landing ? 'flex flex-1 items-center py-4 sm:py-6' : 'flex-1 py-10 sm:py-16' }}">
             {{ $slot }}
         </main>
     </div>

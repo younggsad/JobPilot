@@ -186,7 +186,7 @@ new #[Title('Security settings')] class extends Component
     /* @end-chisel-2fa */
 }; ?>
 
-<section class="w-full">
+<section class="w-full max-w-5xl">
     @include('partials.settings-heading')
 
     <flux:heading level="2" class="sr-only">{{ __('Security settings') }}</flux:heading>

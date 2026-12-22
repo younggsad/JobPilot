@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome')->name('home');
 
@@ -12,6 +14,19 @@ Route::livewire(
 )->name('careers.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('resumes/{user}', function (User $user) {
+        $viewer = auth()->user();
+        $ownsResume = $viewer->id === $user->id && $viewer->isEmployee();
+        $hasApplication = $viewer->isEmployer() && $user->jobApplications()
+            ->visible()
+            ->whereHas('job.company', fn ($query) => $query->where('user_id', $viewer->id))
+            ->exists();
+
+        abort_unless(($ownsResume || $hasApplication) && $user->resume_path, 404);
+        abort_unless(Storage::disk('local')->exists($user->resume_path), 404);
+
+        return Storage::disk('local')->download($user->resume_path, 'resume.pdf');
+    })->name('resumes.download');
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
     Route::livewire(
@@ -66,6 +81,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware('role:employee')->group(function () {
+        Route::livewire('candidate-profile', 'pages::candidate-profile')->name('candidate-profile.edit');
         Route::livewire('saved-jobs', 'pages::saved-jobs.index')->name('saved-jobs.index');
         Route::livewire('applications', 'pages::applications.index')->name('applications.index');
         Route::livewire('applications/{application}', 'pages::applications.show')->name('applications.show');
