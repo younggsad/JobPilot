@@ -82,6 +82,15 @@
                         </flux:sidebar.item>
                     @elseif (auth()->user()->isEmployee())
                         <flux:sidebar.item
+                            icon="bookmark"
+                            :href="route('saved-jobs.index')"
+                            :current="request()->routeIs('saved-jobs.*')"
+                            wire:navigate
+                        >
+                            Saved Jobs
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item
                             icon="document-text"
                             :href="route('applications.index')"
                             :current="request()->routeIs('applications.*')"

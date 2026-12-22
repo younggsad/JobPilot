@@ -42,6 +42,13 @@ class JobPolicy
             && $this->ownsJob($user, $job);
     }
 
+    public function save(User $user, Job $job): bool
+    {
+        return $user->isEmployee()
+            && $user->hasVerifiedEmail()
+            && $job->status === JobStatus::Published;
+    }
+
     public function delete(User $user, Job $job): bool
     {
         return $this->ownsJob($user, $job);

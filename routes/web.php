@@ -61,6 +61,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::middleware('role:employee')->group(function () {
+        Route::livewire('saved-jobs', 'pages::saved-jobs.index')->name('saved-jobs.index');
         Route::livewire('applications', 'pages::applications.index')->name('applications.index');
         Route::livewire('applications/{application}', 'pages::applications.show')->name('applications.show');
     });
