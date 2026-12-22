@@ -59,7 +59,31 @@
                     >
                         Manage Companies
                     </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="flag"
+                        :href="route('admin.job-reports.index')"
+                        :current="request()->routeIs('admin.job-reports.*')"
+                        wire:navigate
+                    >
+                        Job Reports
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('admin.support.index')"
+                        :current="request()->routeIs('admin.support.*')"
+                        wire:navigate
+                    >
+                        Support
+                    </flux:sidebar.item>
                 @else
+                    <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('support.index')"
+                        :current="request()->routeIs('support.*')"
+                        wire:navigate
+                    >
+                        Support
+                    </flux:sidebar.item>
                     <flux:sidebar.item
                         icon="clipboard-document-list"
                         :href="route('employer-applications.index')"

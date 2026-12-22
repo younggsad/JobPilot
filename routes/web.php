@@ -28,6 +28,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return Storage::disk('local')->download($user->resume_path, 'resume.pdf');
     })->name('resumes.download');
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
+    Route::livewire('support', 'pages::support.index')->name('support.index');
+    Route::livewire('support/{ticket}', 'pages::support.show')->name('support.show');
 
     Route::livewire(
         'employer-applications',
@@ -57,6 +59,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::livewire('users/{user}', 'pages::admin.users.show')->name('users.show');
             Route::livewire('companies', 'pages::admin.companies.index')->name('companies.index');
             Route::livewire('companies/{company}', 'pages::admin.companies.show')->name('companies.show');
+            Route::livewire('job-reports', 'pages::admin.job-reports.index')->name('job-reports.index');
+            Route::livewire('job-reports/{report}', 'pages::admin.job-reports.show')->name('job-reports.show');
+            Route::livewire('support', 'pages::admin.support.index')->name('support.index');
+            Route::livewire('support/{ticket}', 'pages::admin.support.show')->name('support.show');
         });
 
     Route::middleware('role:employer')->group(function () {

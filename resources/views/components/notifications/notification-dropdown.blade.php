@@ -4,6 +4,9 @@ use App\Models\JobApplication;
 use App\Models\User;
 use App\Notifications\JobApplicationStatusChanged;
 use App\Notifications\JobApplicationSubmitted;
+use App\Notifications\JobRemovedByModerator;
+use App\Notifications\JobReportReviewed;
+use App\Notifications\SupportTicketUpdated;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -63,6 +66,26 @@ new class extends Component
             ->notifications()
             ->whereKey($notificationId)
             ->firstOrFail();
+
+        if ($notification->type === SupportTicketUpdated::class) {
+            $ticketId = $notification->data['ticket_id'] ?? null;
+            abort_if($ticketId === null, 404);
+            $route = $this->currentUser()->isAdmin() ? 'admin.support.show' : 'support.show';
+            $ticket = \App\Models\SupportTicket::query()->findOrFail($ticketId);
+            abort_unless($this->currentUser()->isAdmin() || $ticket->user_id === $this->currentUser()->id, 403);
+            $notification->markAsRead();
+            unset($this->notifications, $this->unreadCount);
+            $this->redirectRoute($route, ['ticket' => $ticket], navigate: true);
+
+            return;
+        }
+
+        if (in_array($notification->type, [JobReportReviewed::class, JobRemovedByModerator::class], true)) {
+            $notification->markAsRead();
+            unset($this->notifications, $this->unreadCount);
+
+            return;
+        }
 
         $applicationId = $notification->data['application_id'] ?? null;
 
@@ -135,7 +158,7 @@ new class extends Component
                 @endif
             </flux:button>
 
-            <flux:menu class="jp-notification-menu w-88 max-w-[calc(100vw-2rem)]">
+            <flux:menu class="jp-notification-menu w-88 max-w-[calc(100vw-2rem)] lg:w-104">
                 <div class="jp-notification-header sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-2">
                     <flux:heading size="sm"> Notifications </flux:heading>
 
@@ -171,14 +194,14 @@ new class extends Component
                 @forelse ($this->notifications as $notification)
                     <div
                         wire:key="notification-{{ $notification->id }}"
-                        class="mx-1 my-1 rounded-xl px-3 py-3 {{ $notification->read_at ? 'opacity-75' : 'bg-blue-50/80 dark:bg-blue-400/10' }}"
+                        class="mx-1 my-1 rounded-xl {{ $notification->read_at ? 'opacity-75' : 'bg-blue-50/80 dark:bg-blue-400/10' }}"
                     >
                         <div class="flex items-start gap-2">
                             <div class="min-w-0 flex-1">
                                 <button
                                     type="button"
                                     wire:click="openNotification('{{ $notification->id }}')"
-                                    class="w-full min-w-0 text-left"
+                                    class="block w-full min-w-0 cursor-pointer rounded-xl px-3 py-3 text-left transition-colors hover:bg-blue-100/80 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500 dark:hover:bg-blue-300/15"
                                 >
                                     <flux:text class="text-sm">
                                         {{ $notification->data['message'] ?? 'You have a new notification.' }}
@@ -206,7 +229,7 @@ new class extends Component
                                 <flux:button
                                     variant="subtle"
                                     size="xs"
-                                    class="text-blue-700 dark:text-blue-200"
+                                    class="me-2 mt-3 text-blue-700 dark:text-blue-200"
                                     wire:click="markAsRead('{{ $notification->id }}')"
                                 >
                                     Mark read

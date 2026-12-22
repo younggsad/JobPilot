@@ -1,9 +1,12 @@
 <?php
 
 use App\Actions\JobApplication\SubmitJobApplication;
+use App\Actions\JobReport\SubmitJobReport;
 use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\JobApplication;
+use App\Models\JobReport;
+use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -17,6 +20,8 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
     public Job $job;
 
     public string $cover_letter = '';
+
+    public string $report_reason = '';
 
     public function mount(Job $job): void
     {
@@ -35,6 +40,27 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
     public function isSaved(): bool
     {
         return auth()->user()?->savedJobs()->where('job_listings.id', $this->job->id)->exists() ?? false;
+    }
+
+    #[Computed]
+    public function hasReported(): bool
+    {
+        return auth()->check() && JobReport::query()
+            ->where('user_id', auth()->id())
+            ->where('job_id', $this->job->id)
+            ->exists();
+    }
+
+    public function submitReport(SubmitJobReport $action): void
+    {
+        $validated = $this->validate([
+            'report_reason' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+
+        $action->execute(auth()->user(), $this->job, $validated['report_reason']);
+        $this->reset('report_reason');
+        unset($this->hasReported);
+        Flux::modal('report-job')->close();
     }
 
     public function saveJob(): void
@@ -90,6 +116,29 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
     </div>
 
     <x-jobs.details :job="$job" />
+
+    @if (auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail())
+        @if ($this->hasReported)
+            <flux:text>You reported this job. The moderation team will review it.</flux:text>
+        @else
+            <div class="pb-4">
+                <flux:modal.trigger name="report-job">
+                    <flux:button variant="ghost" icon="flag">Report this job</flux:button>
+                </flux:modal.trigger>
+            </div>
+
+            <flux:modal name="report-job" class="max-w-lg">
+                <form wire:submit="submitReport" class="space-y-5">
+                    <flux:heading size="lg">Report this job</flux:heading>
+                    <flux:textarea wire:model="report_reason" label="Reason" rows="5" maxlength="2000" required />
+                    @error('report_reason')
+                        <flux:text color="red">{{ $message }}</flux:text>
+                    @enderror
+                    <flux:button type="submit" variant="danger" wire:loading.attr="disabled">Submit report</flux:button>
+                </form>
+            </flux:modal>
+        @endif
+    @endif
 
     @if (auth()->user()?->isEmployee() && $this->isSaved)
         <div class="pt-2">
