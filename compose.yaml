@@ -1,0 +1,64 @@
+x-laravel: &laravel
+  image: ${COMPOSE_PROJECT_NAME}-app
+  pull_policy: never
+  volumes:
+    - runtime:/runtime:ro
+    - storage:/app/storage
+    - ./app:/app/app:ro
+    - ./resources:/app/resources:ro
+    - ./routes:/app/routes:ro
+
+services:
+  init:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    build: .
+    command: php docker/init.php
+    volumes:
+      - runtime:/runtime
+
+  db:
+    image: postgres:17
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: jobpilot
+      POSTGRES_USER: jobpilot
+      POSTGRES_PASSWORD_FILE: /runtime/password
+    volumes:
+      - runtime:/runtime:ro
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "jobpilot", "-d", "jobpilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    <<: *laravel
+    environment:
+      DOCKER_VITE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port=8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:5174:5174"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  worker:
+    <<: *laravel
+    depends_on:
+      app:
+        condition: service_healthy
+    command: php artisan queue:work --tries=3 --timeout=90
+
+volumes:
+  runtime:
+  postgres:
+  storage:

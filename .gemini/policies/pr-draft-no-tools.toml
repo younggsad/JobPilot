@@ -1,0 +1,7 @@
+
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 999
+interactive = false
+denyMessage = "Tools are disabled for this headless PR description task. Use only the supplied prompt."

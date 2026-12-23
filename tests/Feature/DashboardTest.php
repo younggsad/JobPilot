@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\EmployerApplicationStatus;
+use App\Enums\JobApplicationStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,6 +24,81 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('Apply for permission to publish jobs.')
+            ->assertDontSee('Review applications for your jobs.')
+            ->assertDontSee('Manage your company profiles.')
+            ->assertDontSee('Review requests for employer access.');
+    }
+
+    public function test_employer_dashboard_shows_employer_actions(): void
+    {
+        $this->actingAs(User::factory()->employer()->create())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Manage your company profiles.')
+            ->assertSee('Create and manage your job listings.')
+            ->assertSee('Review applications for your jobs.')
+            ->assertSee(route('incoming-applications.index'))
+            ->assertDontSee('Review requests for employer access.');
+    }
+
+    public function test_admin_dashboard_shows_review_actions(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Review requests for employer access.')
+            ->assertDontSee('Review applications for your jobs.')
+            ->assertDontSee('Manage your company profiles.');
+    }
+
+    public function test_employee_dashboard_counts_only_own_applications(): void
+    {
+        $employee = User::factory()->employee()->create();
+        $other = User::factory()->employee()->create();
+        $employer = User::factory()->employer()->create();
+        $job = $employer->companies()->create(['name' => 'Acme'])->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello', 'status' => JobApplicationStatus::InReview]);
+        $other->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+
+        $this->actingAs($employee)->get(route('dashboard'))
+            ->assertOk()->assertSee('My applications')->assertSee('In progress')
+            ->assertSeeInOrder(['My applications', '1', 'In progress', '1']);
+    }
+
+    public function test_employer_dashboard_counts_only_owned_jobs_and_incoming_applications(): void
+    {
+        $employer = User::factory()->employer()->create();
+        $otherEmployer = User::factory()->employer()->create();
+        $employee = User::factory()->employee()->create();
+        $company = $employer->companies()->create(['name' => 'Acme']);
+        $job = $company->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $otherJob = $otherEmployer->companies()->create(['name' => 'Other'])->jobs()->create([
+            'title' => 'Designer', 'description' => 'Design software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $employee->jobApplications()->create(['job_id' => $otherJob->id, 'cover_letter' => 'Hello']);
+
+        $this->actingAs($employer)->get(route('dashboard'))
+            ->assertOk()->assertSeeInOrder(['Companies', '1', 'Published jobs', '1', 'New applications', '1']);
+    }
+
+    public function test_admin_dashboard_counts_pending_requests(): void
+    {
+        $user = User::factory()->employee()->create();
+        foreach ([EmployerApplicationStatus::Pending, EmployerApplicationStatus::Rejected] as $status) {
+            $user->employerApplications()->create(['company_name' => 'Acme', 'status' => $status]);
+        }
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))
+            ->assertOk()->assertSeeInOrder(['Pending employer requests', '1']);
     }
 }

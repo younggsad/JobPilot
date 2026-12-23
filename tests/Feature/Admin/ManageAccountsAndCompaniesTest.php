@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\JobStatus;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ManageAccountsAndCompaniesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_block_and_unblock_user_but_not_admin(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $employee = User::factory()->employee()->create();
+
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee($employee->email);
+
+        Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
+            ->call('toggleBlock');
+
+        $this->assertNotNull($employee->fresh()->blocked_at);
+        $this->actingAs($employee)->get(route('dashboard'))->assertForbidden();
+
+        Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
+            ->call('toggleBlock');
+
+        $this->assertNull($employee->fresh()->blocked_at);
+        $this->actingAs($employee)->get(route('dashboard'))->assertOk();
+
+        Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $admin])
+            ->call('toggleBlock')->assertForbidden();
+    }
+
+    public function test_company_block_hides_jobs_and_delete_removes_dependents(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $owner = User::factory()->employer()->create();
+        $employee = User::factory()->employee()->create();
+        $company = $owner->companies()->create(['name' => 'Acme']);
+        $job = $company->jobs()->create([
+            'title' => 'PHP Developer',
+            'description' => 'Build applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'status' => JobStatus::Published,
+        ]);
+        $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $employee->savedJobs()->attach($job);
+
+        Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
+            ->call('toggleBlock');
+
+        $this->get(route('careers.index'))->assertDontSee('PHP Developer');
+        $this->get(route('careers.show', $job))->assertNotFound();
+        $this->actingAs($employee)->get(route('applications.index'))->assertDontSee('PHP Developer');
+
+        Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
+            ->call('toggleBlock');
+
+        $this->get(route('careers.show', $job))->assertOk();
+
+        Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
+            ->call('delete')->assertRedirect(route('admin.companies.index'));
+
+        $this->assertDatabaseMissing('companies', ['id' => $company->id]);
+        $this->assertDatabaseMissing('job_listings', ['id' => $job->id]);
+        $this->assertDatabaseCount('job_applications', 0);
+        $this->assertDatabaseCount('saved_jobs', 0);
+    }
+
+    public function test_non_admin_cannot_open_management_pages(): void
+    {
+        $employee = User::factory()->employee()->create();
+        $this->actingAs($employee)->get(route('admin.users.index'))->assertForbidden();
+        $this->get(route('admin.companies.index'))->assertForbidden();
+    }
+
+    public function test_blocked_employee_application_is_hidden_and_restored(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $owner = User::factory()->employer()->create();
+        $employee = User::factory()->employee()->create();
+        $job = $owner->companies()->create(['name' => 'Acme'])->jobs()->create([
+            'title' => 'PHP Developer',
+            'description' => 'Build applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'status' => JobStatus::Published,
+        ]);
+        $application = $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+
+        $this->actingAs($owner)->get(route('incoming-applications.index'))->assertSee($employee->name);
+
+        Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
+            ->call('toggleBlock');
+
+        $this->actingAs($owner)->get(route('incoming-applications.index'))->assertDontSee($employee->name);
+        $this->get(route('incoming-applications.show', $application))->assertNotFound();
+
+        Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
+            ->call('toggleBlock');
+
+        $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertOk();
+    }
+}

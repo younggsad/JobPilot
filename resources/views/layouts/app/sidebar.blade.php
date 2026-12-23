@@ -1,58 +1,190 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
-    <head>
-        @include('partials.head')
-    </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
-        <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:sidebar.header>
-                <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
-                <flux:sidebar.collapse class="lg:hidden" />
-            </flux:sidebar.header>
+<head>
+    @include('partials.head')
+</head>
+<body class="jp-shell min-h-screen antialiased">
+    <flux:sidebar
+        sticky
+        collapsible="mobile"
+        class="jp-glass m-0 rounded-none border-e-0! lg:sticky lg:top-5! lg:my-5 lg:ms-5 lg:me-3 lg:h-[calc(100dvh-2.5rem)] lg:max-h-[calc(100dvh-2.5rem)] lg:self-start lg:rounded-[1.75rem]"
+    >
+        <flux:sidebar.header>
+            <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
 
-            <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
-                    <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+            <div class="ms-auto">
+                <livewire:notifications.notification-dropdown />
+            </div>
+
+            <flux:sidebar.collapse class="lg:hidden" />
+        </flux:sidebar.header>
+
+        <flux:sidebar.nav>
+            <flux:sidebar.group :heading="__('Platform')" class="grid">
+                <flux:sidebar.item
+                    icon="home"
+                    :href="route('dashboard')"
+                    :current="request()->routeIs('dashboard')"
+                    wire:navigate
+                >
+                    {{ __('Dashboard') }}
+                </flux:sidebar.item>
+
+                <flux:sidebar.item icon="magnifying-glass" :href="route('careers.index')" wire:navigate>
+                    Careers
+                </flux:sidebar.item>
+
+                @if (auth()->user()->isAdmin())
+                    <flux:sidebar.item
+                        icon="shield-check"
+                        :href="route('admin.employer-applications.index')"
+                        :current="request()->routeIs('admin.employer-applications.*')"
+                        wire:navigate
+                    >
+                        Admin Panel
                     </flux:sidebar.item>
-                </flux:sidebar.group>
-            </flux:sidebar.nav>
+                    <flux:sidebar.item
+                        icon="users"
+                        :href="route('admin.users.index')"
+                        :current="request()->routeIs('admin.users.*')"
+                        wire:navigate
+                    >
+                        Users
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="building-office"
+                        :href="route('admin.companies.index')"
+                        :current="request()->routeIs('admin.companies.*')"
+                        wire:navigate
+                    >
+                        Manage Companies
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="flag"
+                        :href="route('admin.job-reports.index')"
+                        :current="request()->routeIs('admin.job-reports.*')"
+                        wire:navigate
+                    >
+                        Job Reports
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('admin.support.index')"
+                        :current="request()->routeIs('admin.support.*')"
+                        wire:navigate
+                    >
+                        Support
+                    </flux:sidebar.item>
+                @else
+                    <flux:sidebar.item
+                        icon="lifebuoy"
+                        :href="route('support.index')"
+                        :current="request()->routeIs('support.*')"
+                        wire:navigate
+                    >
+                        Support
+                    </flux:sidebar.item>
+                    <flux:sidebar.item
+                        icon="clipboard-document-list"
+                        :href="route('employer-applications.index')"
+                        :current="request()->routeIs('employer-applications.*')"
+                        wire:navigate
+                    >
+                        Employer Applications
+                    </flux:sidebar.item>
 
-            <flux:spacer />
+                    @if (auth()->user()->isEmployer())
+                        <flux:sidebar.item
+                            icon="building-office"
+                            :href="route('companies.index')"
+                            :current="request()->routeIs('companies.*')"
+                            wire:navigate
+                        >
+                            Companies
+                        </flux:sidebar.item>
 
-            <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
+                        <flux:sidebar.item
+                            icon="briefcase"
+                            :href="route('jobs.index')"
+                            :current="request()->routeIs('jobs.*')"
+                            wire:navigate
+                        >
+                            Jobs
+                        </flux:sidebar.item>
 
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
-                </flux:sidebar.item>
-            </flux:sidebar.nav>
+                        <flux:sidebar.item
+                            icon="document-text"
+                            :href="route('incoming-applications.index')"
+                            :current="request()->routeIs('incoming-applications.*')"
+                            wire:navigate
+                        >
+                            Incoming Applications
+                        </flux:sidebar.item>
+                    @elseif (auth()->user()->isEmployee())
+                        <flux:sidebar.item
+                            icon="identification"
+                            :href="route('candidate-profile.edit')"
+                            :current="request()->routeIs('candidate-profile.*')"
+                            wire:navigate
+                        >
+                            Candidate Profile
+                        </flux:sidebar.item>
+                        <flux:sidebar.item
+                            icon="bookmark"
+                            :href="route('saved-jobs.index')"
+                            :current="request()->routeIs('saved-jobs.*')"
+                            wire:navigate
+                        >
+                            Saved Jobs
+                        </flux:sidebar.item>
 
-            <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
-        </flux:sidebar>
+                        <flux:sidebar.item
+                            icon="document-text"
+                            :href="route('applications.index')"
+                            :current="request()->routeIs('applications.*')"
+                            wire:navigate
+                        >
+                            My Applications
+                        </flux:sidebar.item>
+                    @endif
+                @endif
+            </flux:sidebar.group>
+        </flux:sidebar.nav>
 
-        <!-- Mobile User Menu -->
-        <flux:header class="lg:hidden">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+        <flux:spacer />
 
-            <flux:spacer />
+        <div class="flex items-center gap-3">
+            <div class="jp-sidebar-account min-w-0 flex-1">
+                <x-desktop-user-menu :name="auth()->user()->name" />
+            </div>
+
+            <x-ui.theme-toggle />
+        </div>
+    </flux:sidebar>
+
+    <!-- Mobile User Menu -->
+    <flux:header class="jp-mobile-header jp-glass m-3 gap-2 rounded-2xl px-3! lg:hidden">
+        <flux:sidebar.toggle class="lg:hidden" icon="bars-2" />
+
+        <flux:spacer />
+
+        <div class="flex items-center gap-2">
+            <livewire:notifications.notification-dropdown />
+
+            <x-ui.theme-toggle />
 
             <flux:dropdown position="top" align="end">
-                <flux:profile
-                    :initials="auth()->user()->initials()"
-                    icon-trailing="chevron-down"
-                />
+                <flux:profile icon-trailing="chevron-down" aria-label="Account menu">
+                    <x-slot:avatar>
+                        <x-ui.account-avatar :user="auth()->user()" />
+                    </x-slot:avatar>
+                </flux:profile>
 
-                <flux:menu>
+                <flux:menu class="jp-account-menu">
                     <flux:menu.radio.group>
                         <div class="p-0 text-sm font-normal">
                             <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                                <flux:avatar
-                                    :name="auth()->user()->name"
-                                    :initials="auth()->user()->initials()"
-                                />
+                                <x-ui.account-avatar :user="auth()->user()" />
 
                                 <div class="grid flex-1 text-start text-sm leading-tight">
                                     <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
@@ -77,7 +209,6 @@
                         <flux:menu.item
                             as="button"
                             type="submit"
-                            icon="arrow-right-start-on-rectangle"
                             class="w-full cursor-pointer"
                             data-test="logout-button"
                         >
@@ -86,16 +217,17 @@
                     </form>
                 </flux:menu>
             </flux:dropdown>
-        </flux:header>
+        </div>
+    </flux:header>
 
-        {{ $slot }}
+    {{ $slot }}
 
-        @persist('toast')
-            <flux:toast.group>
-                <flux:toast />
-            </flux:toast.group>
-        @endpersist
+    @persist('toast')
+        <flux:toast.group>
+            <flux:toast />
+        </flux:toast.group>
+    @endpersist
 
-        @fluxScripts
-    </body>
+    @fluxScripts
+</body>
 </html>

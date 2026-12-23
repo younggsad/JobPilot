@@ -15,6 +15,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+
+        if (app()->environment('local')) {
+            $this->call(DevelopmentUserSeeder::class);
+        }
+
         // User::factory(10)->create();
 
         User::factory()->create([

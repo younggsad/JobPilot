@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Actions\JobApplication;
+
+use App\Models\Job;
+use App\Models\JobApplication;
+use App\Models\User;
+use App\Notifications\JobApplicationSubmitted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class SubmitJobApplication
+{
+    public function execute(User $user, Job $job, string $coverLetter): JobApplication
+    {
+        $validated = Validator::make(
+            ['cover_letter' => $coverLetter],
+            ['cover_letter' => ['required', 'string', 'max:2000']],
+        )->validate();
+
+        return DB::transaction(function () use ($user, $job, $validated): JobApplication {
+            $lockedJob = Job::query()->lockForUpdate()->findOrFail($job->id);
+
+            Gate::forUser($user)->authorize('create', [JobApplication::class, $lockedJob]);
+
+            if ($user->jobApplications()->where('job_id', $lockedJob->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'cover_letter' => 'You have already applied for this job.',
+                ]);
+            }
+
+            $application = $user->jobApplications()->create([
+                'job_id' => $lockedJob->id,
+                'cover_letter' => $validated['cover_letter'],
+            ]);
+
+            $lockedJob->load('company.user');
+            $lockedJob->company->user->notify(new JobApplicationSubmitted(
+                applicationId: $application->id,
+                jobTitle: $lockedJob->title,
+            ));
+
+            return $application;
+        }, attempts: 3);
+    }
+}

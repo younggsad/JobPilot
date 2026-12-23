@@ -1,0 +1,10 @@
+pre-commit:
+  commands:
+    pint:
+      glob: "*.php"
+      run: powershell.exe -NoProfile -Command "php vendor/bin/pint --test {staged_files}"
+
+pre-push:
+  scripts:
+    "ci-check.sh":
+      runner: bash

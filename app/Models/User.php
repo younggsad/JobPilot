@@ -2,15 +2,21 @@
 
 namespace App\Models;
 
+use App\Enums\EmployerApplicationStatus;
+use App\Enums\UserRole;
+use App\Notifications\VerifyEmailNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -27,6 +33,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property UserRole $role
+ * @property-read Collection<int, Company> $companies
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -34,6 +42,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected static function booted(): void
+    {
+        static::deleted(function (User $user): void {
+            $user->notifications()->delete();
+
+            if ($user->resume_path) {
+                Storage::disk('local')->delete($user->resume_path);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -45,18 +64,78 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
+            'blocked_at' => 'datetime',
         ];
     }
 
     /**
-     * Get the user's initials
+     * @return HasMany<Company, $this>
      */
-    public function initials(): string
+    public function companies(): HasMany
     {
-        $initials = Str::initials($this->name, true);
+        return $this->hasMany(Company::class);
+    }
 
-        return Str::length($initials) > 1
-            ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
-            : $initials;
+    /**
+     * Get the employer applications submitted by the user.
+     *
+     * @return HasMany<EmployerApplication, $this>
+     */
+    public function employerApplications(): HasMany
+    {
+        return $this->hasMany(EmployerApplication::class);
+    }
+
+    /** @return HasMany<JobApplication, $this> */
+    public function jobApplications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
+    }
+
+    /** @return BelongsToMany<Job, $this> */
+    public function savedJobs(): BelongsToMany
+    {
+        return $this->belongsToMany(Job::class, 'saved_jobs', 'user_id', 'job_id')->withTimestamps();
+    }
+
+    /**
+     * Check the user's role
+     */
+    public function isAdmin(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Admin;
+    }
+
+    public function isEmployer(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Employer;
+    }
+
+    public function isEmployee(): bool
+    {
+        return $this->getAttribute('role') === UserRole::Employee;
+    }
+
+    /**
+     * Determine whether the user can submit a new employer application.
+     */
+    public function canSubmitEmployerApplication(): bool
+    {
+        return ! $this->isEmployer()
+            && ! $this->employerApplications()
+                ->whereIn('status', [
+                    EmployerApplicationStatus::Pending->value,
+                    EmployerApplicationStatus::Approved->value,
+                ])
+                ->exists();
+    }
+
+    /**
+     * Send the email verification notification.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 }

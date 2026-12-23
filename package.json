@@ -4,7 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "vp build",
-        "dev": "vp dev"
+        "dev": "vp dev",
+        "prepare": "lefthook install"
     },
     "dependencies": {
         "@laravel/passkeys": "^0.2.0",
@@ -23,5 +24,11 @@
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "lefthook": "^2.3.2",
+        "prettier": "^3.10.2",
+        "prettier-plugin-blade": "^3.3.3",
+        "prettier-plugin-tailwindcss": "^0.8.1"
     }
 }
