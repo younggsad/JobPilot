@@ -8,6 +8,8 @@
 
 ## Первичная настройка нового checkout
 
+Для [запуска в Docker Compose](../README.md#docker-compose) достаточно Docker с Compose. Команды установки на хосте ниже относятся к варианту без Docker. В контейнере запускайте тесты командой `docker compose exec app php artisan test`.
+
 Из корня проекта установите зависимости:
 
 ```powershell
