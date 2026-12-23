@@ -108,7 +108,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
                     href="{{ route('employer-applications.show', $application) }}"
                     wire:navigate
                     aria-label="View application for {{ $application->company_name }}"
-                    class="focus-visible:outline-accent absolute inset-0 rounded-[1.5rem] focus-visible:outline-3 focus-visible:outline-offset-3"
+                    class="absolute inset-0 rounded-[1.5rem] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-accent"
                 ></a>
 
                 <div class="flex items-start justify-between gap-4">
