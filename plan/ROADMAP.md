@@ -207,8 +207,10 @@
 
 ## Сопровождение после этапа 7
 
+- [x] Направить плановые обновления GitHub Actions в `develop` вместе с Composer и npm.
+
 - [x] Настроить еженедельные групповые PR Dependabot для minor и patch Composer и npm в `develop` с задержкой 5 дней.
-- [ ] После попадания конфигурации в `main` проверить первый запуск Dependabot на GitHub.
+- [x] После попадания конфигурации в `main` проверен [первый запуск Dependabot](https://github.com/younggsad/JobPilot/actions/runs/51342729261). Проверка прошла успешно. Созданы PR #26 (Composer), #27 (GitHub Actions) и #28 (npm).
 
 ## Definition of Done
 
