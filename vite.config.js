@@ -23,6 +23,12 @@ export default defineConfig({
         tailwindcss(),
     ]),
     server: {
+        ...(process.env.DOCKER_VITE === '1' && {
+            host: '0.0.0.0',
+            port: 5174,
+            strictPort: true,
+            origin: 'http://127.0.0.1:5174',
+        }),
         cors: true,
         watch: {
             ignored: [
