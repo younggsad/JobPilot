@@ -46,6 +46,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected static function booted(): void
     {
         static::deleted(function (User $user): void {
+            $user->notifications()->delete();
+
             if ($user->resume_path) {
                 Storage::disk('local')->delete($user->resume_path);
             }

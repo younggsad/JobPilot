@@ -3,6 +3,7 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use App\Notifications\EmployerApplicationReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -94,6 +95,11 @@ class ProfileUpdateTest extends TestCase
     public function test_user_can_delete_their_account(): void
     {
         $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->notifyNow(new EmployerApplicationReceived(1, 'Acme'), ['database']);
+        $other->notifyNow(new EmployerApplicationReceived(2, 'Other'), ['database']);
+        $user->notifications()->firstOrFail()->markAsRead();
+        $user->notifyNow(new EmployerApplicationReceived(3, 'Acme'), ['database']);
 
         $this->actingAs($user);
 
@@ -106,6 +112,8 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertNull($user->fresh());
+        $this->assertSame(0, $user->notifications()->count());
+        $this->assertSame(1, $other->notifications()->count());
         $this->assertFalse(auth()->check());
     }
 
