@@ -4,10 +4,6 @@
 
 JobPilot is a personal Job Application Tracker built with Laravel.
 
-The main purpose of this project is to learn Laravel through practical development while maintaining production-quality engineering practices.
-
-The human developer is responsible for learning Laravel, understanding the architecture, and writing application code.
-
 Gemini CLI acts as a development assistant and GitHub automation agent.
 
 ## 2. Technology Stack
@@ -31,12 +27,10 @@ Always inspect the actual project files before assuming a package, feature, or c
 
 Do not upgrade dependencies or change framework versions without explicit permission.
 
-## 3. Learning-First Development
+## 3. Collaborative Development
 
-The primary objective is Laravel education.
-
-- Explain Laravel concepts when they are relevant to the task.
-- Prefer teaching the developer how to implement a solution instead of implementing everything automatically.
+- Follow the developer's instructions on who writes the code and how to split the work.
+- Discuss code and design decisions together. Offer exercises or quizzes only on request.
 - Do not silently rewrite application code.
 - When reviewing code, explain problems, their consequences, and possible improvements.
 - Prefer Laravel conventions and built-in framework capabilities.
@@ -175,5 +169,5 @@ A task is complete when:
 - Pint passes.
 - PHPStan passes.
 - No unrelated files are modified.
-- The developer understands the important implementation decisions.
+- Important implementation decisions have been explained.
 - GitHub operations are performed only when explicitly requested.
