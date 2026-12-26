@@ -1,0 +1,151 @@
+# Учебный рефакторинг JobPilot
+
+[План ревью](REVIEW_PLAN.md) фиксирует исходное поведение, открытые решения и проверки для каждого этапа.
+
+Предложение для обсуждения. Исходная точка — JobPilot `develop` на `f3209d9`. Ниже новые классы и маршруты описывают план. Текущее устройство проекта зафиксировано в [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Главный учебный пример — создание вакансии.** На одной форме можно пройти весь путь от HTTP-запроса до записи в БД. Начать проще со скачивания резюме, где уже есть обычный GET-запрос. Затем вынести поиск из Livewire и отдельно разобрать очередь на замене PDF. Остальные страницы могут продолжать работать на Livewire 4.
+
+## Что именно делает Smartbook
+
+Изучен [smartbook-final на 8ffb29a](https://github.com/FenixITD/smartbook-final/tree/8ffb29a53b7dda9a665f9a523bd237763ed96987). В его composer.json указан Laravel ^12.0, у нас ^13.17. Для этих упражнений достаточно текущих зависимостей JobPilot.
+
+| Пример в Smartbook | Как он работает | Где применить в JobPilot |
+| --- | --- | --- |
+| [CreateBookController](https://github.com/FenixITD/smartbook-final/blob/8ffb29a/app/Http/Controllers/Web/Books/CreateBookController.php) | `create()` получает справочники и возвращает Blade. `store()` передаёт результат `BookWebDataRequest::toDto()` и отдельно ID жанров в сервис, затем делает redirect. | Создание вакансии и список доступных компаний |
+| [CreateBookService](https://github.com/FenixITD/smartbook-final/blob/8ffb29a/app/Services/Book/CreateBookService.php) | В одной транзакции вызывает `create()` и `syncBookGenres()`. Зависит от интерфейсов репозитория и менеджера транзакций. | Создание черновика для доступной компании. Для транзакции достаточно `DB::transaction()`. |
+| [AppServiceProvider](https://github.com/FenixITD/smartbook-final/blob/8ffb29a/app/Providers/AppServiceProvider.php) | Связывает `BookRepositoryInterface` с реализацией Eloquent. В проекте есть отдельные DTO для фильтров и ответов, Web- и API-контроллеры. | Один интерфейс для вакансий. DTO фильтров полезен сразу, формат ответа API можно определить позже. |
+| [ReviewObserver](https://github.com/FenixITD/smartbook-final/blob/8ffb29a/app/Observers/ReviewObserver.php) и [SendEntityNotificationJob](https://github.com/FenixITD/smartbook-final/blob/8ffb29a/app/Jobs/SendEntityNotificationJob.php) | При создании отзыва Observer отправляет задачу в `notifications`, а рейтинг пересчитывает сам. Worker отправляет письмо, у задачи 3 попытки и таймаут 30 секунд. | Разделить сохранение нового PDF и фоновую очистку старого. |
+
+В Smartbook есть и другой путь для писем — `OrderObserver → OrderCreatedEvent → SendOrderCreatedEmailListener`. В JobPilot уже семь уведомлений с `ShouldQueue`. Например, `JobApplicationSubmitted` вызывает `afterCommit()`. Если обернуть отправку этого уведомления в ещё одну Job, появятся два этапа очереди для одного действия.
+
+## 1. Первый контроллер — скачивание резюме
+
+В [routes/web.php](../routes/web.php) замыкание одновременно проверяет права, ищет файл и отдаёт ответ. Перенести его в два места.
+
+1. В `app/Policies/UserPolicy.php` добавить `downloadResume(User $viewer, User $candidate): Response`. Разрешить сотруднику с ролью `employee` собственный файл. Работодателю разрешить доступ только при наличии у кандидата `jobApplications()->visible()` на вакансию компании этого работодателя. Сохранить `whereHas('job.company', …)`. Для остальных вернуть `Response::denyAsNotFound()`.
+2. В `app/Http/Controllers/Web/Resumes/DownloadResumeController.php` реализовать `__invoke(User $user)`. Вызвать `Gate::authorize('downloadResume', $user)`, проверить наличие пути и файла на диске `local`, вернуть `download($user->resume_path, 'resume.pdf')`. Путь всегда брать из БД.
+3. Внутри существующей группы `auth` и `verified` заменить замыкание на `Route::get('resumes/{user}', DownloadResumeController::class)->name('resumes.download');`. Параметр `$user` соответствует `{user}`, поэтому Laravel сам загрузит модель.
+
+**Проверка.** Запустить `php artisan test --filter=CandidateProfileTest`. Дополнить покрытие для скрытого отклика и отсутствующего файла. Чужой пользователь и владелец отсутствующего файла должны получать одинаковый HTTP 404. Обычный отказ Gate с HTTP 403 изменил бы текущее поведение.
+
+## 2. Полный цикл — создание вакансии
+
+Сегодня [jobs/create.blade.php](../resources/views/pages/jobs/create.blade.php) загружает компании, проверяет права, валидирует поля, создаёт вакансию и перенаправляет на `jobs.index`. Разделить работу на два проверяемых изменения.
+
+### 2.1. Сначала вынести запись, сохранив Livewire
+
+| Предлагаемый файл в app/ | Ответственность |
+| --- | --- |
+| `Dto/Job/CreateJobDto.php` | `final readonly` объект. Метод `fromValidated(array $data)` явно выбирает поля и приводит типы. |
+| `Repositories/Interfaces/JobRepositoryInterface.php` | Определяет доступные операции, например `createDraft(Company $company, CreateJobDto $data): Job`. |
+| `Repositories/Eloquent/JobRepository.php` | Реализует запись через `$company->jobs()->create(...)`. Явно задаёт `JobStatus::Draft`. |
+| `Services/Job/CreateJobService.php` | `execute(User $actor, CreateJobDto $data): Job` проверяет право создания и доступность компании, вызывает репозиторий. |
+
+В `AppServiceProvider::register()` добавить привязку. Контейнер Laravel по типу аргумента конструктора поймёт, какой объект передать сервису.
+
+```php
+$this->app->bind(JobRepositoryInterface::class, JobRepository::class);
+```
+
+DTO содержит `int $companyId`, строки `title` и `description`, nullable-строку `location`, enum `EmploymentType` и `WorkplaceType`, nullable-числа `salaryMin`, `salaryMax` и nullable-строку `currency`. При приведении типов сохранить разницу между нулём и null. Флаг `salary_not_specified` нужен для нормализации формы. Поля владельца и статуса клиент не задаёт.
+
+Пример метода сервиса с внедрённым через конструктор `JobRepositoryInterface $jobs`. Блокировка компании нужна, чтобы её нельзя было заблокировать между повторной проверкой и вставкой.
+
+```php
+public function execute(User $actor, CreateJobDto $data): Job
+{
+    Gate::forUser($actor)->authorize('create', Job::class);
+
+    return DB::transaction(function () use ($actor, $data): Job {
+        $company = $actor->companies()
+            ->whereNull('blocked_at')
+            ->lockForUpdate()
+            ->findOrFail($data->companyId);
+
+        return $this->jobs->createDraft($company, $data);
+    });
+}
+```
+
+В Livewire оставить `mount()`, проверку действия, `$this->validate()` и redirect. В `save(CreateJobService $service)` передать сервису текущего пользователя и DTO. Прогнать `JobCreationTest` до замены интерфейса. Отдельно вызвать сервис с DTO чужой или уже заблокированной компании и проверить отсутствие записи. Блокировки проверить на PostgreSQL двумя соединениями.
+
+### 2.2. Затем перейти на обычную Blade-форму
+
+Внутри текущей группы работодателя заменить только маршрут создания. Сохранить `jobs/create` выше `jobs/{job}`.
+
+```php
+Route::get('jobs/create', [CreateJobController::class, 'create'])->name('jobs.create');
+Route::post('jobs', [CreateJobController::class, 'store'])->name('jobs.store');
+```
+
+- `Http/Controllers/Web/Jobs/CreateJobController::create()` проверяет `JobPolicy::create` и передаёт в `view('jobs.create')` компании текущего пользователя без `blocked_at`, отсортированные по имени.
+- `Http/Requests/Job/StoreJobRequest` проверяет право через `authorize()`. В `prepareForValidation()` учесть, что HTML отправляет строки и пропускает снятый checkbox. Задать отсутствующему флагу false, преобразовать допустимые 0/1 в bool до [JobListingValidation::normalize()](../app/Validation/JobListingValidation.php). Сохранить `rules($this->user()->id)` и `messages()` этого класса. В `toDto()` использовать только `validated()`.
+- В `resources/views/jobs/create.blade.php` сохранить оформление Flux. Заменить `wire:submit` и `wire:model` на `method="POST"`, `action="{{ route('jobs.store') }}"`, `@csrf`, `name`, `old()` и ошибки полей. Проверить переключатель зарплаты и восстановление ввода после ошибки.
+- В `store()` останутся вызов сервиса и HTTP-ответ.
+
+```php
+public function store(StoreJobRequest $request, CreateJobService $service): RedirectResponse
+{
+    $service->execute($request->user(), $request->toDto());
+
+    return redirect()->route('jobs.index');
+}
+```
+
+Перенести сценарии `tests/Feature/Jobs/JobCreationTest.php` с Livewire на GET и POST. Проверить доступ по ролям, чужую и заблокированную компанию, диапазон зарплат, пустую валюту при скрытой зарплате, подмену статуса, redirect и запись Draft в БД. Удалить старую страницу создания после переноса покрытия. Редактирование пока оставить на Livewire, чтобы проверить совместимость общих правил через `JobUpdateTest`.
+
+## 3. Репозиторий для чтения — каталог Careers
+
+В [careers/index.blade.php](../resources/views/pages/careers/index.blade.php) метод `jobs()` содержит запрос, а компонент управляет URL и пагинацией. Здесь удобно научиться использовать репозиторий из Livewire.
+
+1. В `Dto/Job/JobFiltersDto::fromInput()` перенести ограничение поиска и локации до 100 символов, затем trim, а также `tryFrom()` для двух enum. Неизвестный тип по-прежнему означает отсутствие фильтра. Покрыть преобразование Unit-тестом.
+2. Добавить в тот же контракт `paginatePublished(JobFiltersDto $filters): LengthAwarePaginator`. В реализации сохранить `available()`, статус Published, `with('company')`, группировку OR по заголовку, описанию и компании, отдельный AND по локации и типам. Перенести `likePattern()` с экранированием !, % и _. Сохранить параметры SQL, `latest()->orderByDesc('id')->paginate(20)`. Проверить, что совпадение по названию компании не открывает черновики.
+3. Внедрить контракт в `boot()` компонента и сохранить в protected-свойстве. В `#[Computed] jobs()` собрать DTO и запросить страницу. Оставить компоненту URL-параметр `q`, сброс страницы, очистку фильтров и `savedJobIds()` для текущего пользователя. Отдельный сервис поиска понадобится при появлении нескольких источников данных или дополнительных правил.
+
+**Проверка.** Прогнать `CareerFiltersTest`, `CareerIndexTest`, `CareerIndexPaginationTest`, `SavedJobsTest`. Добавить недостающие случаи для спецсимволов, одинакового времени публикаций и перехода со второй страницы на первую при смене фильтра.
+
+## 4. Собственная Job — удаление предыдущей версии PDF
+
+Сейчас [candidate-profile.blade.php](../resources/views/pages/candidate-profile.blade.php) сохраняет новый файл и синхронно удаляет старый. При удалении аккаунта очистка выполняется в [User](../app/Models/User.php). Предлагаемое упражнение касается **только замены PDF**. Оно меняет срок хранения старого файла. Если требуется немедленное удаление, сохранить синхронную попытку и ставить задачу только при сбое.
+
+1. Вынести замену в `Services/Resume/ReplaceResumeService`. После проверки PDF сохранить новый файл под уникальным именем на диске `local`. В транзакции заново загрузить профиль владельца с `lockForUpdate()`, взять актуальный старый путь, записать новый. Исключить повторную запись устаревшего пути при сохранении текстовых полей. Явное удаление должно использовать ту же блокировку.
+2. При наличии отличающегося старого пути вызвать `DeleteReplacedResumeJob::dispatch($oldPath)->afterCommit()`. Если транзакция откатится, задача не уйдёт. Файловая система не откатывается вместе с БД. Новый файл после подтверждённого отката удалить отдельно, предварительно убедившись, что он не используется.
+3. В `app/Jobs/DeleteReplacedResumeJob.php` реализовать `ShouldQueue`, подключить `Queueable`. Передавать только сгенерированный сервером путь. В `handle()` разрешать только файлы непосредственно в `resumes/`, отклонять выход из каталога, пропускать используемый путь и уже отсутствующий файл. При неудаче удаления существующего файла бросать исключение для повтора. Предложение для упражнения — 3 попытки, задержки 10 и 60 секунд.
+4. Использовать стандартную очередь, которую слушает worker из `compose.yaml`. Для отдельной очереди потребуется изменить список очередей worker. При сбое постановки после commit новый PDF остаётся действующим. Для старого файла предусмотреть журнал ошибки без содержимого резюме и повторную очистку после сверки с БД.
+
+**Проверка.** В `CandidateProfileTest` отдельно проверить постановку с `Queue::fake()` и выполнение с `Storage::fake('local')`. Запустить обработчик дважды, проверить сохранность актуального PDF и файла другого пользователя. Для проверки commit и rollback использовать тест без внешней тестовой транзакции. На локальной database-очереди остановить worker, заменить PDF дважды, обработать обе задачи через `php artisan queue:work --stop-when-empty` и проверить, что скачивается последняя версия. Для проверки повторов смоделировать ошибку диска и проверить `php artisan queue:failed` после исчерпания попыток.
+
+## 5. Events и Listeners — удаление вакансии модератором
+
+Лучший первый пример — [ReviewJobReport](../app/Actions/JobReport/ReviewJobReport.php). Когда администратор удаляет вакансию, у одного решения есть две аудитории. Работодатель получает одно уведомление, а авторы всех открытых жалоб получают результат по каждой жалобе. Сейчас Action сам вызывает оба вида уведомлений.
+
+| Механизм | Что означает | Пример |
+| --- | --- | --- |
+| Event | Что уже произошло | Модератор удалил вакансию |
+| Listener | Кто и как реагирует на факт | Сообщить работодателю или авторам жалоб |
+| Job | Какую работу должен выполнить worker | Удалить заменённый PDF из раздела 4 |
+
+### Как разделить ReviewJobReport
+
+1. Оставить в Action проверку администратора, транзакцию, блокировки, проверку `pending`, обновление всех открытых жалоб и удаление вакансии. Отклонение одной жалобы остаётся отдельной веткой без события удаления.
+2. Перед удалением собрать снимок данных для `app/Events/JobListingRemovedByModerator.php` — ID и название вакансии, ID владельца компании, причина решения и список записей `reportId, userId, jobTitle` из обработанных жалоб. Название в жалобе может отличаться от текущего. После удаления нельзя рассчитывать на повторную загрузку вакансии.
+3. Вместо двух прямых вызовов `notify()` в ветке удаления вызвать `event($event)` один раз после `$job->delete()` внутри транзакции. Событие реализует `Illuminate\Contracts\Events\ShouldDispatchAfterCommit`. Laravel передаст его слушателям после успешного commit. Откат не должен приводить к рассылке.
+4. В `app/Listeners/NotifyEmployerOfJobRemoval.php` определить `handle(JobListingRemovedByModerator $event): void`. Найти получателя по ID и вызвать существующее уведомление `JobRemovedByModerator` один раз.
+5. В `app/Listeners/NotifyReportersOfJobRemoval.php` принять то же событие. Одним запросом загрузить пользователей, индексировать по ID и пройти по снимкам жалоб. Для каждой отправить `JobReportReviewed` со статусом `removed`. Пропустить удалённого пользователя. Проверить через `php artisan event:list`, что каждый слушатель зарегистрирован один раз.
+
+Оба слушателя можно оставить синхронными. Уведомления уже реализуют `ShouldQueue`, поэтому worker выполнит доставку. Если после commit постановка в очередь завершится ошибкой, решение модератора сохранится. Для гарантированной доставки потребуется отдельно хранить недоставленные сообщения и учитывать повторы.
+
+**Проверка в [JobReportsTest](../tests/Feature/Careers/JobReportsTest.php).** С `Event::fake([JobListingRemovedByModerator::class])` проверить одно событие на две открытые жалобы и отсутствие события при отказе в доступе, отклонении жалобы, повторном решении и откате. Отдельно с настоящими слушателями и `Notification::fake()` проверить одно уведомление владельцу и по одному на каждую обработанную жалобу. Уже закрытые жалобы не участвуют.
+
+### Где связать Event → Listener → Job
+
+Для практики всей цепочки можно расширить раздел 4. При успешной замене файла сервис публикует `ResumeReplaced` после commit. Синхронный `ScheduleReplacedResumeDeletion` получает старый путь и вызывает `DeleteReplacedResumeJob::dispatch($event->oldPath)`. Убрать прямой dispatch из сервиса, чтобы не создавать две задачи. При первой загрузке PDF события замены нет. Покрыть цепочку тестом с настоящим слушателем и `Queue::fake()`, проверить одну задачу с прежним путём. Для единственной реакции прямой dispatch из раздела 4 проще.
+
+Ещё один кандидат — [UpdateJobApplicationStatus](../app/Actions/JobApplication/UpdateJobApplicationStatus.php). Если потребуется история переходов, событие `ApplicationStatusTransitioned` может передавать ID отклика, исполнителя, прежний и новый статусы. Обязательную историю сохранять в транзакции вместе со статусом. Для уведомления использовать снимок нового статуса, иначе при быстрых переходах InReview → Interview → Offer все сообщения могут показать Offer. Пока реакция одна, можно оставить существующее уведомление.
+
+## 6. Что оставить и как принимать изменения
+
+- [SubmitJobApplication](../app/Actions/JobApplication/SubmitJobApplication.php) уже выполняет работу прикладного сервиса. Внутри транзакции загружает вакансию с блокировкой, проверяет Policy и дубликат, создаёт отклик и уведомляет работодателя. Сохранить один класс на операцию. Если для сдачи требуется каталог Services, перенести этот класс с обновлением вызовов и тестов, без дополнительного класса-посредника.
+- Оставить связи и повторно используемые scopes в моделях, правила доступа в Policies, аутентификацию в Fortify. Для первого модуля достаточно одного контракта репозитория. Общий CRUD-репозиторий, Elasticsearch и ClickHouse не нужны для перечисленных сценариев.
+- Принимать каждый раздел отдельно. Для PHP запускать профильные тесты, перед объединением — `composer ci:check`. Для изменений Blade дополнительно выполнить `npm run build` и проверить через Playwright на телефоне и десктопе форму, ошибки, каталог и скачивание. После реализации обновить описание фактической архитектуры и [план](../plan/ROADMAP.md).

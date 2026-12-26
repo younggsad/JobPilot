@@ -29,6 +29,7 @@ yarn-error.log
 /.amp
 /.claude
 /.codex
+/.agents/
 /.cursor
 /.factory
 /.grok

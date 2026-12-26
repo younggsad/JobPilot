@@ -31,7 +31,8 @@ class CandidateProfileTest extends TestCase
         $candidate->refresh();
         $this->assertSame('Berlin', $candidate->city);
         Storage::disk('local')->assertExists($candidate->resume_path);
-        $this->actingAs($candidate)->get(route('resumes.download', $candidate))->assertOk();
+        $this->actingAs($candidate)->get(route('resumes.download', $candidate))
+            ->assertOk()->assertDownload('resume.pdf');
 
         $oldPath = $candidate->resume_path;
         Livewire::actingAs($candidate)->test('pages::candidate-profile')
@@ -87,11 +88,45 @@ class CandidateProfileTest extends TestCase
         $candidate->forceFill(['resume_path' => 'resumes/candidate.pdf', 'skills' => 'Laravel'])->save();
 
         $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertOk()->assertSee('Laravel');
-        $this->get(route('resumes.download', $candidate))->assertOk();
+        $this->get(route('resumes.download', $candidate))->assertOk()->assertDownload('resume.pdf');
         $this->actingAs($stranger)->get(route('resumes.download', $candidate))->assertNotFound();
         $this->get(route('incoming-applications.show', $application))->assertNotFound();
 
         $candidate->forceFill(['skills' => 'Livewire'])->save();
         $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertSee('Livewire');
+    }
+
+    public function test_employer_cannot_download_resume_when_only_application_is_for_blocked_company(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->employer()->create();
+        $candidate = User::factory()->employee()->create(['resume_path' => 'resumes/candidate.pdf']);
+        Storage::disk('local')->put('resumes/candidate.pdf', '%PDF-1.4');
+        $company = $owner->companies()->create(['name' => 'Acme']);
+        $job = $company->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote',
+            'status' => JobStatus::Published,
+        ]);
+        $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $company->forceFill(['blocked_at' => now()])->save();
+
+        $this->actingAs($owner)->get(route('resumes.download', $candidate))->assertNotFound();
+    }
+
+    public function test_candidate_cannot_download_resume_without_a_path(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create(['resume_path' => null]);
+
+        $this->actingAs($candidate)->get(route('resumes.download', $candidate))->assertNotFound();
+    }
+
+    public function test_candidate_cannot_download_resume_when_file_is_missing(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create(['resume_path' => 'resumes/missing.pdf']);
+
+        $this->actingAs($candidate)->get(route('resumes.download', $candidate))->assertNotFound();
     }
 }
