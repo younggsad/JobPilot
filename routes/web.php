@@ -1,8 +1,7 @@
 <?php
 
-use App\Models\User;
+use App\Http\Controllers\Web\Resumes\DownloadResumeController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome')->name('home');
 
@@ -14,19 +13,7 @@ Route::livewire(
 )->name('careers.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('resumes/{user}', function (User $user) {
-        $viewer = auth()->user();
-        $ownsResume = $viewer->id === $user->id && $viewer->isEmployee();
-        $hasApplication = $viewer->isEmployer() && $user->jobApplications()
-            ->visible()
-            ->whereHas('job.company', fn ($query) => $query->where('user_id', $viewer->id))
-            ->exists();
-
-        abort_unless(($ownsResume || $hasApplication) && $user->resume_path, 404);
-        abort_unless(Storage::disk('local')->exists($user->resume_path), 404);
-
-        return Storage::disk('local')->download($user->resume_path, 'resume.pdf');
-    })->name('resumes.download');
+    Route::get('resumes/{user}', DownloadResumeController::class)->name('resumes.download');
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
     Route::livewire('support', 'pages::support.index')->name('support.index');
     Route::livewire('support/{ticket}', 'pages::support.show')->name('support.show');

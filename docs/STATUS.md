@@ -4,7 +4,17 @@
 
 На `develop` (`f3209d9`) подготовлен [разбор Smartbook и план изменений](REFACTORING.md). Код приложения не менялся. Исходное поведение проверено командой `php vendor/phpunit/phpunit/phpunit tests/Feature/CandidateProfileTest.php tests/Feature/Careers tests/Feature/Jobs tests/Feature/JobApplications` — прошли 96 тестов, 405 проверок. Новые классы и обработка замены PDF через очередь пока только предложены.
 
-На ветке `feature/refactoring-plan` завершён [этап 0 плана ревью](REVIEW_PLAN.md). Повторный запуск тех же тестов с `--do-not-cache-result` на SQLite в памяти подтвердил 96 тестов и 405 проверок. Согласованы границы этапа 1. Начат разбор CandidateProfileTest для скачивания резюме. Маршрут и тесты пока без изменений. Блокировки PostgreSQL и фоновый worker в этом прогоне не проверялись.
+На ветке `feature/refactoring-plan` завершён [этап 0 плана ревью](REVIEW_PLAN.md). Повторный запуск тех же тестов с `--do-not-cache-result` на SQLite в памяти подтвердил 96 тестов и 405 проверок. Блокировки PostgreSQL и фоновый worker в этом прогоне не проверялись.
+
+Шаги 1.1–1.2 — на исходном маршруте скачивания резюме проверены два успешных сценария и четыре отказа с HTTP 404. Команда `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/CandidateProfileTest.php` на SQLite в памяти прошла до дополнения тестов (4 теста, 20 проверок) и после (7 тестов, 25 проверок). `php vendor/bin/pint --test tests/Feature/CandidateProfileTest.php` прошёл.
+
+Шаг 1.3 — Laravel автоматически находит UserPolicy для User. Проверки Gate в UserPolicyTest прошли вместе с CandidateProfileTest на SQLite в памяти (9 тестов, 31 проверка). Pint для обоих новых файлов и `composer types:check` прошли.
+
+Шаг 1.4 — создан DownloadResumeController. На SQLite в памяти прошли UserPolicyTest и CandidateProfileTest с исходным маршрутом и повторно CandidateProfileTest с контроллером на временном маршруте (всего 16 запусков тестов, 63 проверки). Временный тест удалён. Pint для контроллера и `composer types:check` прошли.
+
+Шаг 1.5 — `php artisan route:list --name=resumes.download --json` подтвердил DownloadResumeController для `GET /resumes/{user}` и middleware web, auth, verified. После подключения контроллера CandidateProfileTest и UserPolicyTest прошли на SQLite в памяти (9 тестов, 31 проверка). Pint для routes/web.php и `composer types:check` прошли.
+
+Этап 1 завершён. На шагах 1.6–1.7 прошёл `composer ci:check` (Pint, Larastan, 218 тестов PHPUnit и 769 проверок на SQLite в памяти). Независимое ревью не выявило регрессий. Ограничения покрытия и риск параллельной замены PDF записаны в [плане ревью](REVIEW_PLAN.md).
 
 ## Этап 7 — результаты проверки `c67a746` и локального исправления
 
