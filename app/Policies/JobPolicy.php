@@ -20,7 +20,10 @@ class JobPolicy
 
     public function create(User $user): bool
     {
-        return $user->companies()->whereNull('blocked_at')->exists();
+        return $user->isEmployer()
+            && $user->hasVerifiedEmail()
+            && $user->blocked_at === null
+            && $user->companies()->whereNull('blocked_at')->exists();
     }
 
     public function update(User $user, Job $job): bool

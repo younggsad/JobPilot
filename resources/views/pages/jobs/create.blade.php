@@ -1,7 +1,8 @@
 <?php
 
-use App\Enums\JobStatus;
+use App\Dto\Job\CreateJobDto;
 use App\Models\Job;
+use App\Services\Job\CreateJobService;
 use App\Validation\JobListingValidation;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -61,22 +62,10 @@ new #[Layout('layouts.app'), Title('Create Job')] class extends Component
         return JobListingValidation::normalize($attributes);
     }
 
-    public function save(): void
+    public function save(CreateJobService $service): void
     {
-        $this->authorize('create', Job::class);
-
-        $validated = $this->validate();
-        unset($validated['salary_not_specified']);
-
-        $company = auth()->user()
-            ->companies()
-            ->whereNull('blocked_at')
-            ->findOrFail($validated['company_id']);
-
-        $company->jobs()->create([
-            ...$validated,
-            'status' => JobStatus::Draft,
-        ]);
+        $data = CreateJobDto::fromValidated($this->validate());
+        $service->execute(auth()->user(), $data);
 
         $this->redirectRoute('jobs.index', navigate: true);
     }

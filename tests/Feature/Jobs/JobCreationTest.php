@@ -40,7 +40,8 @@ class JobCreationTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_owner_can_create_a_job(): void
+    #[DataProvider('validSalaryRanges')]
+    public function test_owner_can_create_a_job(string $minimum, string $maximum, string $expectedMinimum, string $expectedMaximum): void
     {
         $user = User::factory()->employer()->create();
 
@@ -56,9 +57,9 @@ class JobCreationTest extends TestCase
             ->set('location', 'Warsaw')
             ->set('employment_type', 'full_time')
             ->set('workplace_type', 'hybrid')
-            ->set('salary_min', '5000')
-            ->set('salary_max', '7000')
-            ->set('currency', 'EUR')
+            ->set('salary_min', $minimum)
+            ->set('salary_max', $maximum)
+            ->set('currency', ' eur ')
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('jobs.index'));
@@ -66,13 +67,23 @@ class JobCreationTest extends TestCase
         $this->assertDatabaseHas('job_listings', [
             'company_id' => $company->id,
             'title' => 'Senior PHP Developer',
+            'description' => 'Develop backend applications.',
+            'location' => 'Warsaw',
             'employment_type' => 'full_time',
             'workplace_type' => 'hybrid',
-            'salary_min' => '5000.00',
-            'salary_max' => '7000.00',
+            'salary_min' => $expectedMinimum,
+            'salary_max' => $expectedMaximum,
             'currency' => 'EUR',
             'status' => 'draft',
         ]);
+    }
+
+    public static function validSalaryRanges(): array
+    {
+        return [
+            'positive range' => ['5000', '7000', '5000.00', '7000.00'],
+            'zero amounts' => ['0', '0', '0.00', '0.00'],
+        ];
     }
 
     public function test_owner_can_create_a_job_without_salary(): void
@@ -82,12 +93,9 @@ class JobCreationTest extends TestCase
 
         Livewire::actingAs($user)
             ->test('pages::jobs.create')
-            ->set('company_id', $company->id)
-            ->set('title', 'PHP Developer')
-            ->set('description', 'Develop backend applications.')
-            ->set('employment_type', 'full_time')
-            ->set('workplace_type', 'remote')
-            ->set('salary_not_specified', true)
+            ->set('salary_min', '3000')
+            ->set('salary_max', '5000')
+            ->set($this->jobWithoutSalary($company->id))
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('jobs.index'));
@@ -98,6 +106,7 @@ class JobCreationTest extends TestCase
             'salary_max' => null,
             'currency' => null,
             'location' => null,
+            'status' => 'draft',
         ]);
     }
 
@@ -155,16 +164,55 @@ class JobCreationTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test('pages::jobs.create')
-            ->set('company_id', $anotherCompany->id)
-            ->set('title', 'PHP Developer')
-            ->set('description', 'Develop backend applications.')
-            ->set('employment_type', 'full_time')
-            ->set('workplace_type', 'remote')
+            ->set($this->jobWithoutSalary($anotherCompany->id))
             ->call('save')
-            ->assertHasErrors([
-                'company_id',
-            ]);
+            ->assertHasErrors(['company_id' => 'exists']);
 
         $this->assertDatabaseCount('job_listings', 0);
+    }
+
+    public function test_owner_cannot_create_a_job_for_a_blocked_company_even_with_another_available_company(): void
+    {
+        $owner = User::factory()->employer()->create();
+        $owner->companies()->create(['name' => 'Available Company']);
+        $company = $owner->companies()->create(['name' => 'Selected Company']);
+
+        $form = Livewire::actingAs($owner)
+            ->test('pages::jobs.create')
+            ->set($this->jobWithoutSalary($company->id));
+
+        $company->forceFill(['blocked_at' => now()])->save();
+
+        $form->call('save')->assertNotFound();
+
+        $this->assertDatabaseCount('job_listings', 0);
+    }
+
+    public function test_owner_loses_permission_to_create_a_job_when_the_only_company_is_blocked_after_mount(): void
+    {
+        $owner = User::factory()->employer()->create();
+        $company = $owner->companies()->create(['name' => 'Only Company']);
+
+        $form = Livewire::actingAs($owner)
+            ->test('pages::jobs.create')
+            ->set($this->jobWithoutSalary($company->id));
+
+        $company->forceFill(['blocked_at' => now()])->save();
+
+        $form->call('save')->assertForbidden();
+
+        $this->assertDatabaseCount('job_listings', 0);
+    }
+
+    private function jobWithoutSalary(int $companyId): array
+    {
+        return [
+            'company_id' => $companyId,
+            'title' => 'PHP Developer',
+            'description' => 'Develop backend applications.',
+            'employment_type' => 'full_time',
+            'workplace_type' => 'remote',
+            'salary_not_specified' => true,
+        ];
     }
 }

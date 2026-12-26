@@ -16,6 +16,45 @@
 
 Этап 1 завершён. На шагах 1.6–1.7 прошёл `composer ci:check` (Pint, Larastan, 218 тестов PHPUnit и 769 проверок на SQLite в памяти). Независимое ревью не выявило регрессий. Ограничения покрытия и риск параллельной замены PDF записаны в [плане ревью](REVIEW_PLAN.md).
 
+Этап 2.1 — разбор создания вакансии на ветке `feature/job-creation-service` от `8b6d659`. До изменений команда `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Jobs/JobCreationTest.php` прошла на SQLite в памяти (17 тестов, 60 проверок). Роль работодателя проверяет middleware, а JobPolicy::create проверяет наличие незаблокированной компании. Для прямого вызова сервиса предложено добавить проверку роли в Policy. Запись пока выполняет Livewire. Конкурентный доступ на PostgreSQL не проверялся.
+
+Шаг 2.1.2 — после расширения JobCreationTest на SQLite в памяти прошли 20 тестов и 68 проверок. Расширенный прогон `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Jobs tests/Feature/Authorization/RoleAccessTest.php` включал JobCreationTest и прошёл с 53 тестами и 174 проверками. Pint для JobCreationTest.php прошёл.
+
+Шаг 2.1.3 — создан CreateJobDto::fromValidated для нормализованных и проверенных полей. Livewire пока не использует DTO. CreateJobDtoTest прошёл без БД (3 теста, 18 проверок). Команда `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Unit tests/Feature/Jobs/JobCreationTest.php` прошла (25 тестов, 112 проверок), как и Pint для новых файлов и `composer types:check`.
+
+Шаг 2.1.4 — JobRepository реализует JobRepositoryInterface и создаёт черновик через связь переданной компании. JobRepositoryTest прошёл на SQLite в памяти (2 теста, 4 проверки). Команда `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Jobs tests/Unit/CreateJobDtoTest.php` прошла (54 теста, 176 проверок), как и Pint для новых файлов и `composer types:check`.
+
+Шаг 2.1.5 — AppServiceProvider::register() связывает JobRepositoryInterface с JobRepository через bind(). До регистрации оба сценария JobRepositoryTest завершались ошибкой разрешения интерфейса, после регистрации прошли. Повторный запуск Jobs и CreateJobDtoTest на SQLite в памяти прошёл (54 теста, 176 проверок), Pint и `composer types:check` без ошибок. Форма пока сохраняет вакансию напрямую.
+
+Шаг 2.1.6 — CreateJobService авторизует переданного пользователя через Gate. JobPolicy::create проверяет роль работодателя, подтверждение email, отсутствие блокировки аккаунта и наличие доступной компании. В транзакции сервис ищет выбранную незаблокированную компанию владельца с lockForUpdate() и вызывает createDraft(). Livewire пока не вызывает сервис.
+
+На SQLite в памяти CreateJobServiceTest прошёл (8 тестов, 17 проверок), включая откат после вставки. Команда `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Jobs tests/Feature/Authorization/RoleAccessTest.php tests/Unit/CreateJobDtoTest.php` прошла (66 тестов, 213 проверок). Pint для трёх изменённых PHP-файлов и `composer types:check` прошли. Проверка блокировки двумя соединениями PostgreSQL остаётся на шаге 2.1.8.
+
+Шаг 2.1.7 — форма создания вакансии теперь передаёт CreateJobDto в CreateJobService через метод save. Прямая запись из Livewire удалена. На SQLite в памяти прошли JobCreationTest (20 тестов, 68 проверок) и повторный расширенный прогон шага 2.1.6 (66 тестов, 213 проверок). PHP syntax, Pint и `composer types:check` прошли.
+
+После удаления повторного вызова Policy из save() авторизация записи выполняется только в сервисе. При невалидном вводе форма возвращает ошибки до вызова сервиса. Повторно прошли JobCreationTest и CreateJobServiceTest (28 тестов, 85 проверок), расширенный прогон (66 тестов, 213 проверок) и Pint.
+
+### Проверка блокировки компании
+
+Шаг 2.1.8 выполнен на локальной PostgreSQL 18.1 при READ COMMITTED. В отдельной временной БД с миграциями проекта два PHP-процесса вызывали CreateJobService::execute() и toggleBlock() компонента admin.companies.show. Для каждого порядка использовалась отдельная активная компания. Первая транзакция удерживалась до подтверждения, что второе соединение ждёт именно её на SELECT FOR UPDATE (pg_stat_activity.wait_event_type = Lock и pg_blocking_pids()).
+
+| Первая операция и точка ожидания | После commit первой транзакции | Итог |
+| --- | --- | --- |
+| Создание вакансии, событие Job::creating до INSERT | Администратор получил блокировку и заблокировал компанию | Компания заблокирована, один Draft |
+| Блокировка компании, событие Company::updated до commit | Сервис после ожидания получил ModelNotFoundException для Company | Компания заблокирована, вакансий нет |
+
+Это разовая интеграционная проверка без внешней тестовой транзакции. Временная БД и проверочный скрипт удалены. Стандартный прогон PHPUnit на SQLite не проверяет эти блокировки.
+
+### Ревью этапа 2.1
+
+Шаги 2.1.9–2.1.10 выполнены. `composer ci:check` прошёл (Pint, Larastan, 234 теста PHPUnit и 816 проверок на SQLite в памяти). Независимое ревью подтвердило единый путь записи черновика и один вызов Policy при сохранении.
+
+Этап 2.1 закрыт после исправления P2. До исправления регрессионный тест с двумя экземплярами User обнаружил одну вакансию после блокировки аккаунта. Теперь CreateJobService в транзакции блокирует строку пользователя, проверяет права актуальной модели через Gate и только затем блокирует выбранную компанию. Тест подтвердил AuthorizationException и отсутствие вакансий. CreateJobServiceTest и JobCreationTest прошли (29 тестов, 87 проверок).
+
+Временная PostgreSQL 18.1, READ COMMITTED. Два независимых соединения, ожидание FOR UPDATE подтверждено через pg_blocking_pids() и pg_stat_activity для каждого из четырёх сценариев. Если сервис первым получал блокировку, создавался один Draft, затем администратор блокировал аккаунт или компанию. При блокировке аккаунта первой сервис получал AuthorizationException, при блокировке компании первой — ModelNotFoundException. В обоих случаях вакансий не было. Временная база и скрипт удалены.
+
+Итоговый `composer ci:check` прошёл. Pint и Larastan без ошибок, PHPUnit на SQLite в памяти — 235 тестов и 818 проверок.
+
 ## Этап 7 — результаты проверки `c67a746` и локального исправления
 
 Этап 7 завершён локально. В чистом клоне `8809375` с добавленными файлами Docker и настройкой Vite проверены [инструкции запуска](../README.md#локальный-запуск) для Compose. PostgreSQL 17 и приложение прошли healthcheck. Каталог открылся с Vite и с готовой сборкой. Worker обработал две задачи уведомления без ошибок. После пересоздания контейнеров в PostgreSQL сохранились четыре пользователя и одно уведомление. В контейнере `php artisan test` прошёл на SQLite в памяти (213 тестов, 758 assertions). Конфигурация предназначена только для разработки.
