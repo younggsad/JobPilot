@@ -31,7 +31,7 @@
 
 ## 2. Полный цикл — создание вакансии
 
-Сегодня [jobs/create.blade.php](../resources/views/pages/jobs/create.blade.php) загружает компании, проверяет права, валидирует поля, создаёт вакансию и перенаправляет на `jobs.index`. Разделить работу на два проверяемых изменения.
+Создание вакансии перенесено в два этапа. Сначала запись выделена в сервис, затем [Blade-форма](../resources/views/jobs/create.blade.php) и [CreateJobController](../app/Http/Controllers/Web/Jobs/CreateJobController.php) заменили страницу Livewire. Редактирование продолжает использовать Livewire.
 
 ### 2.1. Сначала вынести запись, сохранив Livewire
 
@@ -50,15 +50,17 @@ $this->app->bind(JobRepositoryInterface::class, JobRepository::class);
 
 DTO содержит `int $companyId`, строки `title` и `description`, nullable-строку `location`, enum `EmploymentType` и `WorkplaceType`, nullable-числа `salaryMin`, `salaryMax` и nullable-строку `currency`. При приведении типов сохранить разницу между нулём и null. Флаг `salary_not_specified` нужен для нормализации формы. Поля владельца и статуса клиент не задаёт.
 
-Пример метода сервиса с внедрённым через конструктор `JobRepositoryInterface $jobs`. Блокировка компании нужна, чтобы её нельзя было заблокировать между повторной проверкой и вставкой.
+Сервис получает `JobRepositoryInterface $jobs` через конструктор. В транзакции он сначала блокирует строку пользователя и проверяет актуальные права, затем блокирует выбранную компанию до окончания записи.
 
 ```php
 public function execute(User $actor, CreateJobDto $data): Job
 {
-    Gate::forUser($actor)->authorize('create', Job::class);
-
     return DB::transaction(function () use ($actor, $data): Job {
-        $company = $actor->companies()
+        $lockedActor = User::query()->lockForUpdate()->findOrFail($actor->id);
+
+        Gate::forUser($lockedActor)->authorize('create', Job::class);
+
+        $company = $lockedActor->companies()
             ->whereNull('blocked_at')
             ->lockForUpdate()
             ->findOrFail($data->companyId);
@@ -68,7 +70,7 @@ public function execute(User $actor, CreateJobDto $data): Job
 }
 ```
 
-В Livewire оставить `mount()`, проверку действия, `$this->validate()` и redirect. В `save(CreateJobService $service)` передать сервису текущего пользователя и DTO. Прогнать `JobCreationTest` до замены интерфейса. Отдельно вызвать сервис с DTO чужой или уже заблокированной компании и проверить отсутствие записи. Блокировки проверить на PostgreSQL двумя соединениями.
+В Livewire доступ к странице проверяется в `mount()`. В `save(CreateJobService $service)` после валидации передать сервису текущего пользователя и DTO, затем выполнить redirect. Авторизация записи выполняется только в сервисе. Прогнать `JobCreationTest` до замены интерфейса. Отдельно вызвать сервис с DTO чужой или уже заблокированной компании и проверить отсутствие записи. Блокировки проверить на PostgreSQL двумя соединениями.
 
 ### 2.2. Затем перейти на обычную Blade-форму
 
@@ -80,7 +82,7 @@ Route::post('jobs', [CreateJobController::class, 'store'])->name('jobs.store');
 ```
 
 - `Http/Controllers/Web/Jobs/CreateJobController::create()` проверяет `JobPolicy::create` и передаёт в `view('jobs.create')` компании текущего пользователя без `blocked_at`, отсортированные по имени.
-- `Http/Requests/Job/StoreJobRequest` проверяет право через `authorize()`. В `prepareForValidation()` учесть, что HTML отправляет строки и пропускает снятый checkbox. Задать отсутствующему флагу false, преобразовать допустимые 0/1 в bool до [JobListingValidation::normalize()](../app/Validation/JobListingValidation.php). Сохранить `rules($this->user()->id)` и `messages()` этого класса. В `toDto()` использовать только `validated()`.
+- `Http/Requests/Job/StoreJobRequest` отвечает за ввод. Проверку права на запись оставить в CreateJobService. В `prepareForValidation()` учесть, что HTML отправляет строки и пропускает снятый checkbox. Задать отсутствующему флагу false, преобразовать допустимые 0/1 в bool до [JobListingValidation::normalize()](../app/Validation/JobListingValidation.php). Сохранить `rules($this->user()->id)` и `messages()` этого класса. В `toDto()` использовать только `validated()`.
 - В `resources/views/jobs/create.blade.php` сохранить оформление Flux. Заменить `wire:submit` и `wire:model` на `method="POST"`, `action="{{ route('jobs.store') }}"`, `@csrf`, `name`, `old()` и ошибки полей. Проверить переключатель зарплаты и восстановление ввода после ошибки.
 - В `store()` останутся вызов сервиса и HTTP-ответ.
 
