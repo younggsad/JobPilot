@@ -31,7 +31,7 @@
 
 ## 2. Полный цикл — создание вакансии
 
-Сегодня [jobs/create.blade.php](../resources/views/pages/jobs/create.blade.php) загружает компании, проверяет права, валидирует поля, создаёт вакансию и перенаправляет на `jobs.index`. Разделить работу на два проверяемых изменения.
+Создание вакансии перенесено в два этапа. Сначала запись выделена в сервис, затем [Blade-форма](../resources/views/jobs/create.blade.php) и [CreateJobController](../app/Http/Controllers/Web/Jobs/CreateJobController.php) заменили страницу Livewire. Редактирование продолжает использовать Livewire.
 
 ### 2.1. Сначала вынести запись, сохранив Livewire
 

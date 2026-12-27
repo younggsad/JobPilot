@@ -18,7 +18,7 @@ php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Candidate
 | Сценарий | Где сейчас принимается решение | Что проверить при переносе |
 | --- | --- | --- |
 | Скачивание | [Маршрут](../routes/web.php#L16) проверяет роль, видимый отклик на вакансию своей компании и наличие файла. | [CandidateProfileTest](../tests/Feature/CandidateProfileTest.php) проверяет успешный ответ и постороннего. Не хватает скрытого отклика, отсутствующего файла и имени загрузки. |
-| Вакансия | [Livewire save](../resources/views/pages/jobs/create.blade.php#L64) вызывает [JobPolicy](../app/Policies/JobPolicy.php#L21), проверяет ввод и повторно ищет незаблокированную компанию владельца. | [JobCreationTest](../tests/Feature/Jobs/JobCreationTest.php#L145) уже защищает от подмены компании. Сохранить ошибку поля и отсутствие записи. |
+| Вакансия | В исходной версии Livewire проверял права и создавал вакансию. После переноса [CreateJobController](../app/Http/Controllers/Web/Jobs/CreateJobController.php) передаёт запись сервису. | [JobCreationTest](../tests/Feature/Jobs/JobCreationTest.php) проверяет ошибку поля при подмене компании и отсутствие записи. |
 | Careers | [Компонент каталога](../resources/views/pages/careers/index.blade.php#L57) строит запрос и управляет страницей. | При переносе запроса сохранить доступность вакансий, фильтры, загрузку компании и стабильный порядок. |
 | Замена PDF | [Профиль](../resources/views/pages/candidate-profile.blade.php#L50) сохраняет новый путь и сразу удаляет старый файл. | [Тест](../tests/Feature/CandidateProfileTest.php#L42) требует немедленного удаления. Согласовать допустимую задержку до изменения теста. |
 | Модерация | [ReviewJobReport](../app/Actions/JobReport/ReviewJobReport.php#L17) проверяет администратора, блокирует записи, закрывает жалобы и уведомляет участников. | После удаления вакансии сохранить данные получателей. Не отправлять уведомления повторно или при откате. |
@@ -55,7 +55,7 @@ php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Candidate
 - [x] **2.1.9. Проверки.** `composer ci:check` прошёл. Pint и Larastan без ошибок, PHPUnit — 234 теста и 816 проверок.
 - [x] **2.1.10. Независимое ревью.** При сохранении только CreateJobService вызывает JobPolicy::create, единственный путь записи — JobRepository::createDraft. Найдено замечание P2.
 - [x] **P2. Актуальность прав перед записью.** [CreateJobService](../app/Services/Job/CreateJobService.php#L20) загружает пользователя под блокировкой в транзакции и один раз авторизует актуальную модель. [Регрессионный тест](../tests/Feature/Jobs/CreateJobServiceTest.php#L53) подтвердил AuthorizationException и отсутствие записи. Повторно прошли четыре сценария PostgreSQL и composer ci:check (235 тестов, 818 проверок).
-- [ ] **2.2. HTTP-форма.** Отдельно проверить GET, POST, Form Request, ошибки, восстановление ввода и redirect. Перенести проверки Livewire на HTTP без потери отрицательных сценариев. Сравнить форму до и после перехода.
+- [x] **2.2. HTTP-форма.** GET и POST перенесены в CreateJobController. Проверены StoreJobRequest, ошибки, восстановление ввода и redirect. JobCreationTest переведён на HTTP, старая страница создания удалена. Playwright подтвердил размеры формы до и после переноса, работу переключателя зарплаты и сохранение через Livewire-редактор.
 
 ### 3. Каталог Careers
 
