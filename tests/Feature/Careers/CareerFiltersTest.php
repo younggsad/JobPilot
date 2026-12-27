@@ -18,7 +18,8 @@ class CareerFiltersTest extends TestCase
         $company = User::factory()->employer()->create()->companies()->create(['name' => 'Northstar Labs']);
         $this->createJob($company, 'Laravel Developer', 'Build PHP services.', 'Berlin', 'full_time', 'remote');
         $this->createJob($company, 'Laravel Designer', 'Design interfaces.', 'Berlin', 'part_time', 'remote');
-        $this->createJob($company, 'Laravel Engineer', 'Build services.', 'Paris', 'full_time', 'hybrid');
+        $this->createJob($company, 'Laravel Engineer', 'Build services.', 'Paris', 'full_time', 'remote');
+        $this->createJob($company, 'Laravel Analyst', 'Analyze data.', 'Berlin', 'full_time', 'hybrid');
         $this->createJob($company, 'Laravel Architect', 'Build platforms.', 'Berlin', 'full_time', 'remote', JobStatus::Draft);
         $this->createJob($company, 'Laravel Consultant', 'Build platforms.', 'Berlin', 'full_time', 'remote', JobStatus::Closed);
 
@@ -31,6 +32,7 @@ class CareerFiltersTest extends TestCase
             ->assertSee('Laravel Developer')
             ->assertDontSee('Laravel Designer')
             ->assertDontSee('Laravel Engineer')
+            ->assertDontSee('Laravel Analyst')
             ->assertDontSee('Laravel Architect')
             ->assertDontSee('Laravel Consultant');
     }
