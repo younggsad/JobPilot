@@ -1,11 +1,11 @@
 <?php
 
+use App\Dto\Job\JobFiltersDto;
 use App\Enums\EmploymentType;
-use App\Enums\JobStatus;
 use App\Enums\WorkplaceType;
 use App\Models\Job;
+use App\Repositories\Interfaces\JobRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -29,6 +29,13 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
 
     #[Url]
     public string $location = '';
+
+    protected JobRepositoryInterface $jobRepository;
+
+    public function boot(JobRepositoryInterface $jobRepository): void
+    {
+        $this->jobRepository = $jobRepository;
+    }
 
     public function updated(string $property): void
     {
@@ -54,53 +61,18 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
             || filled($this->workplace_type);
     }
 
-    private function likePattern(string $value): string
-    {
-        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($value));
-
-        return '%'.$escaped.'%';
-    }
-
+    /** @return LengthAwarePaginator<int, Job> */
     #[Computed]
     public function jobs(): LengthAwarePaginator
     {
-        $search = trim(mb_substr($this->search, 0, 100));
-        $location = trim(mb_substr($this->location, 0, 100));
-        $employmentType = EmploymentType::tryFrom($this->employment_type);
-        $workplaceType = WorkplaceType::tryFrom($this->workplace_type);
+        $filters = JobFiltersDto::fromInput(
+            search: $this->search,
+            location: $this->location,
+            employmentType: $this->employment_type,
+            workplaceType: $this->workplace_type,
+        );
 
-        $query = Job::query()
-            ->available()
-            ->where('status', JobStatus::Published)
-            ->with('company');
-
-        if ($search !== '') {
-            $pattern = $this->likePattern($search);
-
-            $query->where(function (Builder $query) use ($pattern): void {
-                $query->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$pattern])
-                    ->orWhereRaw("LOWER(description) LIKE ? ESCAPE '!'", [$pattern])
-                    ->orWhereHas('company', fn (Builder $companyQuery) => $companyQuery
-                        ->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$pattern]));
-            });
-        }
-
-        if ($location !== '') {
-            $query->whereRaw("LOWER(location) LIKE ? ESCAPE '!'", [$this->likePattern($location)]);
-        }
-
-        if ($employmentType !== null) {
-            $query->where('employment_type', $employmentType);
-        }
-
-        if ($workplaceType !== null) {
-            $query->where('workplace_type', $workplaceType);
-        }
-
-        return $query
-            ->latest()
-            ->orderByDesc('id')
-            ->paginate(20);
+        return $this->jobRepository->paginatePublished($filters);
     }
 
     /** @return list<int> */
@@ -113,7 +85,7 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
             return [];
         }
 
-        $jobIds = $this->jobs->getCollection()->modelKeys();
+        $jobIds = array_column($this->jobs->items(), 'id');
 
         return $user->savedJobs()
             ->whereIn('job_listings.id', $jobIds)

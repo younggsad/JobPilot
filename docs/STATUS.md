@@ -1,5 +1,21 @@
 # Текущее состояние
 
+## Этап 3 рефакторинга — Careers
+
+Ветка `feature/careers-catalog-dto-repository` от `develop` (`7dfd04f`). Выполнен [шаг 3.1](../plan/ROADMAP.md). JobFiltersDto::fromInput() ограничивает поиск и локацию до 100 символов перед trim и преобразует типы через tryFrom().
+
+`php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Unit/JobFiltersDtoTest.php` — 4 теста, 12 проверок прошли. Pint для обоих новых файлов и `composer types:check` прошли без ошибок.
+
+До переноса `php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Careers/CareerFiltersTest.php tests/Feature/Careers/CareerIndexTest.php tests/Feature/Careers/CareerIndexPaginationTest.php tests/Feature/Careers/SavedJobsTest.php` — 14 тестов, 114 проверок прошли. Одинаковый created_at и сброс страницы уже покрыты.
+
+Шаг 3.2 — JobRepositoryInterface и JobRepository получили paginatePublished(JobFiltersDto). JobRepositoryPaginationTest проверяет видимость вакансий при поиске по компании, сочетание фильтров, буквальный поиск по !, %, _, сортировку и пагинацию. На SQLite в памяти репозиторий выполняет 3 SQL-запроса для 1 и 20 вакансий на странице.
+
+`php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Jobs/JobRepositoryPaginationTest.php` — 5 тестов, 32 проверки. Повторный запуск для `tests/Feature/Jobs tests/Feature/Careers tests/Unit/JobFiltersDtoTest.php` — 89 тестов, 409 проверок. Все прошли, Pint для репозиториев и нового теста и `composer types:check` без ошибок.
+
+Шаг 3.3 завершён. Livewire получает JobRepositoryInterface через boot(), а jobs() передаёт JobFiltersDto в paginatePublished(). Дублирующий запрос удалён. После подключения прошли 23 целевых теста (158 проверок). Временный замер в CareerIndexPaginationTest показал по 3 SQL-запроса на гостевых страницах с 20 и 1 вакансией на SQLite. `composer ci:check` прошёл — Pint, Larastan, 247 тестов и 905 проверок.
+
+После ревью этапа 3 исправлены оба P3. CareerFiltersTest независимо проверяет фильтры location и workplace_type, а savedJobIds() получает ID через items() из контракта пагинатора. Повторно прошли 23 целевых теста (159 проверок) и `composer ci:check` — Pint, Larastan, 247 тестов и 906 проверок.
+
 ## Подготовка учебного рефакторинга
 
 На `develop` (`f3209d9`) подготовлен [разбор Smartbook и план изменений](REFACTORING.md). Код приложения не менялся. Исходное поведение проверено командой `php vendor/phpunit/phpunit/phpunit tests/Feature/CandidateProfileTest.php tests/Feature/Careers tests/Feature/Jobs tests/Feature/JobApplications` — прошли 96 тестов, 405 проверок. Новые классы и обработка замены PDF через очередь пока только предложены.

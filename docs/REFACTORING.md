@@ -99,7 +99,7 @@ public function store(StoreJobRequest $request, CreateJobService $service): Redi
 
 ## 3. Репозиторий для чтения — каталог Careers
 
-В [careers/index.blade.php](../resources/views/pages/careers/index.blade.php) метод `jobs()` содержит запрос, а компонент управляет URL и пагинацией. Здесь удобно научиться использовать репозиторий из Livewire.
+В [careers/index.blade.php](../resources/views/pages/careers/index.blade.php) метод `jobs()` собирает `JobFiltersDto` и вызывает `JobRepositoryInterface::paginatePublished()`. Компонент получает репозиторий через `boot()` и управляет URL, пагинацией и закладками. Этап выполнен.
 
 1. В `Dto/Job/JobFiltersDto::fromInput()` перенести ограничение поиска и локации до 100 символов, затем trim, а также `tryFrom()` для двух enum. Неизвестный тип по-прежнему означает отсутствие фильтра. Покрыть преобразование Unit-тестом.
 2. Добавить в тот же контракт `paginatePublished(JobFiltersDto $filters): LengthAwarePaginator`. В реализации сохранить `available()`, статус Published, `with('company')`, группировку OR по заголовку, описанию и компании, отдельный AND по локации и типам. Перенести `likePattern()` с экранированием !, % и _. Сохранить параметры SQL, `latest()->orderByDesc('id')->paginate(20)`. Проверить, что совпадение по названию компании не открывает черновики.

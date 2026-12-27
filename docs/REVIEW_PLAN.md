@@ -19,7 +19,7 @@ php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Candidate
 | --- | --- | --- |
 | Скачивание | [Маршрут](../routes/web.php#L16) проверяет роль, видимый отклик на вакансию своей компании и наличие файла. | [CandidateProfileTest](../tests/Feature/CandidateProfileTest.php) проверяет успешный ответ и постороннего. Не хватает скрытого отклика, отсутствующего файла и имени загрузки. |
 | Вакансия | В исходной версии Livewire проверял права и создавал вакансию. После переноса [CreateJobController](../app/Http/Controllers/Web/Jobs/CreateJobController.php) передаёт запись сервису. | [JobCreationTest](../tests/Feature/Jobs/JobCreationTest.php) проверяет ошибку поля при подмене компании и отсутствие записи. |
-| Careers | [Компонент каталога](../resources/views/pages/careers/index.blade.php#L57) строит запрос и управляет страницей. | При переносе запроса сохранить доступность вакансий, фильтры, загрузку компании и стабильный порядок. |
+| Careers | [Компонент каталога](../resources/views/pages/careers/index.blade.php#L66) передаёт JobFiltersDto в JobRepositoryInterface. | Проверены фильтры, доступность, порядок и 3 SQL-запроса на обеих гостевых страницах. |
 | Замена PDF | [Профиль](../resources/views/pages/candidate-profile.blade.php#L50) сохраняет новый путь и сразу удаляет старый файл. | [Тест](../tests/Feature/CandidateProfileTest.php#L42) требует немедленного удаления. Согласовать допустимую задержку до изменения теста. |
 | Модерация | [ReviewJobReport](../app/Actions/JobReport/ReviewJobReport.php#L17) проверяет администратора, блокирует записи, закрывает жалобы и уведомляет участников. | После удаления вакансии сохранить данные получателей. Не отправлять уведомления повторно или при откате. |
 
@@ -59,8 +59,8 @@ php vendor/phpunit/phpunit/phpunit --do-not-cache-result tests/Feature/Candidate
 
 ### 3. Каталог Careers
 
-- [ ] Вынести фильтры в DTO и запрос в репозиторий. Проверить доступность опубликованных вакансий, экранирование `!`, `%`, `_`, одинаковое время публикации, 20 результатов на страницу и сброс страницы при смене фильтра. Сравнить число SQL-запросов для одной и полной страницы.
-- [ ] Запустить CareerFiltersTest, CareerIndexTest, CareerIndexPaginationTest и SavedJobsTest.
+- [x] Вынести фильтры в DTO и запрос в репозиторий. Проверить доступность опубликованных вакансий, экранирование `!`, `%`, `_`, одинаковое время публикации, 20 результатов на страницу и сброс страницы при смене фильтра. Сравнить число SQL-запросов для одной и полной страницы.
+- [x] Запустить CareerFiltersTest, CareerIndexTest, CareerIndexPaginationTest и SavedJobsTest.
 
 ### 4. Замена PDF
 
