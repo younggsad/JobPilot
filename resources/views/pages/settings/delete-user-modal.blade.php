@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Account\DeleteAccount;
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Auth;
@@ -14,13 +15,14 @@ new class extends Component
     /**
      * Delete the currently authenticated user.
      */
-    public function deleteUser(Logout $logout): void
+    public function deleteUser(DeleteAccount $deleteAccount, Logout $logout): void
     {
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $deleteAccount->execute(Auth::user());
+        $logout();
 
         $this->redirect('/', navigate: true);
     }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\Resume\ResumeFile;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -48,8 +49,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         static::deleted(function (User $user): void {
             $user->notifications()->delete();
 
-            if ($user->resume_path) {
-                Storage::disk('local')->delete($user->resume_path);
+            $path = $user->resume_path;
+            if ($path) {
+                DB::afterCommit(fn () => rescue(fn () => ResumeFile::deleteIfUnused($path)));
             }
         });
     }
