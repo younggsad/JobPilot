@@ -43,9 +43,25 @@ class CandidateProfileTest extends TestCase
         Storage::disk('local')->assertMissing($oldPath);
         Storage::disk('local')->assertExists($candidate->resume_path);
 
-        Livewire::actingAs($candidate)->test('pages::candidate-profile')->call('deleteResume');
-        Storage::disk('local')->assertMissing($candidate->resume_path);
+        $currentPath = $candidate->resume_path;
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')->call('deleteResume')
+            ->assertDontSee('Delete PDF');
+        Storage::disk('local')->assertMissing($currentPath);
         $this->assertNull($candidate->fresh()->resume_path);
+    }
+
+    public function test_saving_text_preserves_a_pdf_replaced_since_the_form_was_opened(): void
+    {
+        Storage::fake('local')->put('resumes/latest.pdf', 'latest');
+        $candidate = User::factory()->employee()->create(['resume_path' => 'resumes/old.pdf']);
+        $form = Livewire::actingAs($candidate)->test('pages::candidate-profile');
+        $candidate->fresh()->forceFill(['resume_path' => 'resumes/latest.pdf'])->save();
+
+        $form->set('city', 'Berlin')->call('save')->assertHasNoErrors();
+
+        $this->assertSame('Berlin', $candidate->fresh()->city);
+        $this->assertSame('resumes/latest.pdf', $candidate->fresh()->resume_path);
+        Storage::disk('local')->assertExists('resumes/latest.pdf');
     }
 
     public function test_non_pdf_upload_is_rejected(): void

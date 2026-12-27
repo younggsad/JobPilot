@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Storage;
+use App\Services\Resume\ReplaceResumeService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -35,7 +35,7 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         $this->resume_text = $user->resume_text ?? '';
     }
 
-    public function save(): void
+    public function save(ReplaceResumeService $resumes): void
     {
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -48,36 +48,31 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         ]);
 
         $user = auth()->user();
-        $oldPath = $user->resume_path;
-        $newPath = $this->resumeUpload?->store('resumes', 'local');
-
-        $user->forceFill([
+        $profile = [
             'name' => $data['name'],
             'city' => $data['city'] ?: null,
             'contact_details' => $data['contact_details'] ?: null,
             'experience_summary' => $data['experience_summary'] ?: null,
             'skills' => $data['skills'] ?: null,
             'resume_text' => $data['resume_text'] ?: null,
-            'resume_path' => $newPath ?: $oldPath,
-        ])->save();
+        ];
 
-        if ($newPath && $oldPath) {
-            Storage::disk('local')->delete($oldPath);
+        if ($this->resumeUpload) {
+            $resumes->replace($user, $this->resumeUpload, $profile);
+            $user->refresh();
+        } else {
+            $user->forceFill($profile)->save();
         }
 
         $this->resumeUpload = null;
         session()->flash('success', 'Candidate profile saved.');
     }
 
-    public function deleteResume(): void
+    public function deleteResume(ReplaceResumeService $resumes): void
     {
         $user = auth()->user();
-        $path = $user->resume_path;
-        $user->forceFill(['resume_path' => null])->save();
-
-        if ($path) {
-            Storage::disk('local')->delete($path);
-        }
+        $resumes->delete($user);
+        $user->refresh();
     }
 }; ?>
 
