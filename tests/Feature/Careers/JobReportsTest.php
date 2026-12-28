@@ -2,13 +2,17 @@
 
 namespace Tests\Feature\Careers;
 
+use App\Actions\JobReport\ReviewJobReport;
 use App\Enums\JobStatus;
+use App\Events\JobListingRemovedByModerator;
 use App\Models\Job;
 use App\Models\JobReport;
 use App\Models\User;
 use App\Notifications\JobRemovedByModerator;
 use App\Notifications\JobReportReviewed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -19,6 +23,7 @@ class JobReportsTest extends TestCase
 
     public function test_candidate_can_report_published_job_only_once_even_after_rejection(): void
     {
+        Event::fake([JobListingRemovedByModerator::class]);
         Notification::fake();
         $job = $this->createJob();
         $candidate = User::factory()->employee()->create();
@@ -39,6 +44,7 @@ class JobReportsTest extends TestCase
             ->call('reject')->assertRedirect(route('admin.job-reports.index'));
 
         $this->assertSame('rejected', $report->fresh()->status);
+        Event::assertNotDispatched(JobListingRemovedByModerator::class);
         Notification::assertSentTo($candidate, JobReportReviewed::class);
 
         Livewire::actingAs($candidate)->test('pages::careers.show', ['job' => $job])
@@ -56,12 +62,10 @@ class JobReportsTest extends TestCase
         $second = User::factory()->employee()->create();
         $admin = User::factory()->admin()->create();
         $owner = $job->company->user;
-        $reports = collect([$first, $second])->map(fn (User $user) => JobReport::query()->create([
-            'user_id' => $user->id,
-            'job_id' => $job->id,
-            'job_title' => $job->title,
-            'reason' => 'This listing contains false claims.',
-        ]));
+        $reports = [$this->createReport($job, $first), $this->createReport($job, $second)];
+        $reports[0]->update(['job_title' => 'Original title']);
+        $closed = $this->createReport($job, User::factory()->employee()->create());
+        $closed->update(['status' => 'rejected']);
         $first->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
         $first->savedJobs()->attach($job);
 
@@ -73,17 +77,66 @@ class JobReportsTest extends TestCase
         $this->assertDatabaseHas('job_listings', ['id' => $otherJob->id]);
         $this->assertDatabaseCount('job_applications', 0);
         $this->assertDatabaseCount('saved_jobs', 0);
-        $this->assertDatabaseCount('job_reports', 2);
+        $this->assertDatabaseCount('job_reports', 3);
+        $this->assertSame('rejected', $closed->fresh()->status);
         $this->assertSame('removed', $reports[0]->fresh()->status);
         $this->assertNull($reports[0]->fresh()->job_id);
         $this->assertSame('removed', $reports[1]->fresh()->status);
-        Notification::assertSentTo($first, JobReportReviewed::class);
-        Notification::assertSentTo($second, JobReportReviewed::class);
-        Notification::assertSentTo($owner, JobRemovedByModerator::class);
+        Notification::assertSentTo($first, JobReportReviewed::class, fn ($notice) => $notice->jobTitle === 'Original title'
+            && $notice->result === 'removed' && $notice->reason === 'The employer supplied false information.');
+        Notification::assertSentTo($second, JobReportReviewed::class, fn ($notice) => $notice->jobTitle === $job->title);
+        Notification::assertSentTo($owner, JobRemovedByModerator::class, fn ($notice) => $notice->jobTitle === $job->title);
+        Notification::assertCount(3);
 
+        Event::fake([JobListingRemovedByModerator::class]);
         Livewire::actingAs($admin)->test('pages::admin.job-reports.show', ['report' => $reports[0]])
             ->set('review_reason', 'Repeat action')
             ->call('removeJob')->assertHasErrors(['review_reason']);
+        Event::assertNotDispatched(JobListingRemovedByModerator::class);
+    }
+
+    public function test_removal_dispatches_one_snapshot_for_two_pending_reports(): void
+    {
+        Event::fake([JobListingRemovedByModerator::class]);
+        $job = $this->createJob();
+        $ownerId = $job->company->user_id;
+        $first = $this->createReport($job, User::factory()->employee()->create());
+        $job->update(['title' => 'Updated title']);
+        $second = $this->createReport($job, User::factory()->employee()->create());
+
+        (new ReviewJobReport)->execute(User::factory()->admin()->create(), $first, true, 'Spam');
+
+        Event::assertDispatchedTimes(JobListingRemovedByModerator::class, 1);
+        $event = Event::dispatched(JobListingRemovedByModerator::class)->first()[0];
+        $this->assertSame($job->id, $event->jobId);
+        $this->assertSame('Updated title', $event->jobTitle);
+        $this->assertSame($ownerId, $event->employerId);
+        $this->assertSame('Spam', $event->reason);
+        $this->assertEqualsCanonicalizing([
+            ['reportId' => $first->id, 'userId' => $first->user_id, 'jobTitle' => 'PHP Developer'],
+            ['reportId' => $second->id, 'userId' => $second->user_id, 'jobTitle' => 'Updated title'],
+        ], $event->reports);
+    }
+
+    public function test_outer_rollback_discards_removal_and_its_event(): void
+    {
+        Event::fake([JobListingRemovedByModerator::class]);
+        $job = $this->createJob();
+        $report = $this->createReport($job, User::factory()->employee()->create());
+        $admin = User::factory()->admin()->create();
+
+        DB::beginTransaction();
+        try {
+            (new ReviewJobReport)->execute($admin, $report, true, 'Spam');
+            $this->assertModelMissing($job);
+            Event::assertNotDispatched(JobListingRemovedByModerator::class);
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertModelExists($job);
+        $this->assertSame('pending', $report->fresh()->status);
+        Event::assertNotDispatched(JobListingRemovedByModerator::class);
     }
 
     public function test_guests_and_other_roles_cannot_submit_or_review_reports(): void
@@ -91,12 +144,7 @@ class JobReportsTest extends TestCase
         $job = $this->createJob();
         $employer = User::factory()->employer()->create();
         $candidate = User::factory()->employee()->create();
-        $report = JobReport::query()->create([
-            'user_id' => $candidate->id,
-            'job_id' => $job->id,
-            'job_title' => $job->title,
-            'reason' => 'This listing contains false claims.',
-        ]);
+        $report = $this->createReport($job, $candidate);
 
         Livewire::actingAs($employer)->test('pages::careers.show', ['job' => $job])
             ->set('report_reason', 'This should be forbidden.')
@@ -104,6 +152,22 @@ class JobReportsTest extends TestCase
 
         $this->actingAs($candidate)->get(route('admin.job-reports.index'))->assertForbidden();
         $this->get(route('admin.job-reports.show', $report))->assertForbidden();
+
+        Event::fake([JobListingRemovedByModerator::class]);
+        Livewire::actingAs($candidate)->test('pages::admin.job-reports.show', ['report' => $report])
+            ->set('review_reason', 'Spam')
+            ->call('removeJob')->assertForbidden();
+        Event::assertNotDispatched(JobListingRemovedByModerator::class);
+    }
+
+    private function createReport(Job $job, User $candidate): JobReport
+    {
+        return JobReport::query()->create([
+            'user_id' => $candidate->id,
+            'job_id' => $job->id,
+            'job_title' => $job->title,
+            'reason' => 'This listing contains false claims.',
+        ]);
     }
 
     private function createJob(): Job

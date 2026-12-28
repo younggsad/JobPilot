@@ -2,10 +2,10 @@
 
 namespace App\Actions\JobReport;
 
+use App\Events\JobListingRemovedByModerator;
 use App\Models\Job;
 use App\Models\JobReport;
 use App\Models\User;
-use App\Notifications\JobRemovedByModerator;
 use App\Notifications\JobReportReviewed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -37,15 +37,15 @@ class ReviewJobReport
             }
 
             abort_unless($job && $currentReport->job_id === $job->id, 404);
-            $job->load('company.user');
+            $job->load('company');
 
             $pendingReports = JobReport::query()
                 ->where('job_id', $job->id)
                 ->where('status', 'pending')
-                ->with('user')
                 ->lockForUpdate()
                 ->get();
 
+            $reports = [];
             foreach ($pendingReports as $pendingReport) {
                 $pendingReport->update([
                     'status' => 'removed',
@@ -53,11 +53,24 @@ class ReviewJobReport
                     'reviewed_by' => $admin->id,
                     'reviewed_at' => now(),
                 ]);
-                $pendingReport->user->notify(new JobReportReviewed($pendingReport->job_title, 'removed', $reason));
+                $reports[] = [
+                    'reportId' => $pendingReport->id,
+                    'userId' => $pendingReport->user_id,
+                    'jobTitle' => $pendingReport->job_title,
+                ];
             }
 
-            $job->company->user->notify(new JobRemovedByModerator($job->title, $reason));
+            $event = new JobListingRemovedByModerator(
+                jobId: $job->id,
+                jobTitle: $job->title,
+                employerId: $job->company->user_id,
+                reason: $reason,
+                reports: $reports,
+            );
+
             $job->delete();
+
+            event($event);
         }, attempts: 3);
     }
 }
