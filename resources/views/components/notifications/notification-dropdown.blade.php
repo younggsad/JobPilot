@@ -94,18 +94,28 @@ new class extends Component
         if ($notification->type === JobApplicationSubmitted::class) {
             $application = JobApplication::query()
                 ->whereHas('job.company', fn ($query) => $query->where('user_id', $this->currentUser()->id))
-                ->findOrFail($applicationId);
+                ->visible()
+                ->find($applicationId);
             $route = 'incoming-applications.show';
         } elseif ($notification->type === JobApplicationStatusChanged::class) {
             $application = $this->currentUser()
                 ->jobApplications()
-                ->findOrFail($applicationId);
+                ->visible()
+                ->find($applicationId);
             $route = 'applications.show';
         } else {
             $application = $this->currentUser()
                 ->employerApplications()
                 ->findOrFail($applicationId);
             $route = 'employer-applications.show';
+        }
+
+        if ($application === null) {
+            // A visible application outside the recipient's scope still requires a 404.
+            abort_if(JobApplication::query()->visible()->whereKey($applicationId)->exists(), 404);
+            $this->modal('application-unavailable')->show();
+
+            return;
         }
 
         $notification->markAsRead();
@@ -248,6 +258,11 @@ new class extends Component
                 @endforelse
             </flux:menu>
         </flux:dropdown>
+
+        <flux:modal name="application-unavailable">
+            <flux:heading>Application unavailable</flux:heading>
+            <flux:text>You can’t open this application right now.</flux:text>
+        </flux:modal>
 
         <x-modals.confirm-delete
             :name="'clear-notifications-'.$this->getId()"

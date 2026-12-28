@@ -17,13 +17,15 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         $this->company = $company->load('user');
     }
 
-    public function toggleBlock(): void
+    public function setBlocked(bool $blocked): void
     {
         abort_unless(auth()->user()?->isAdmin(), 403);
 
-        DB::transaction(function (): void {
+        DB::transaction(function () use ($blocked): void {
             $company = Company::query()->lockForUpdate()->findOrFail($this->company->id);
-            $company->forceFill(['blocked_at' => $company->blocked_at ? null : now()])->save();
+            if (($company->blocked_at !== null) !== $blocked) {
+                $company->forceFill(['blocked_at' => $blocked ? now() : null])->save();
+            }
             $this->company = $company->load('user');
         });
     }
@@ -50,7 +52,10 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         <flux:text>Status: {{ $company->blocked_at ? 'Blocked' : 'Active' }}</flux:text>
         <flux:text>{{ $company->description }}</flux:text>
         <div class="flex flex-wrap gap-3">
-            <flux:button wire:click="toggleBlock" :variant="$company->blocked_at ? 'primary' : 'danger'">
+            <flux:button
+                wire:click="setBlocked({{ $company->blocked_at ? 'false' : 'true' }})"
+                :variant="$company->blocked_at ? 'primary' : 'danger'"
+            >
                 {{ $company->blocked_at ? 'Unblock company' : 'Block company' }}
             </flux:button>
             <flux:modal.trigger name="delete-admin-company">

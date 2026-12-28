@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\JobStatus;
 use App\Models\User;
+use App\Services\Resume\ReplaceResumeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +14,48 @@ use Tests\TestCase;
 class CandidateProfileTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_open_resume_download_survives_deletion_but_new_requests_return_not_found(): void
+    {
+        $disk = Storage::fake('local');
+        $path = 'resumes/download.pdf';
+        $pdf = "%PDF-1.4\nOriginal resume\n%%EOF";
+        $disk->put($path, $pdf);
+        $candidate = User::factory()->employee()->create(['resume_path' => $path]);
+        $url = route('resumes.download', $candidate);
+
+        $response = $this->actingAs($candidate)->get($url)->assertOk()->assertDownload('resume.pdf')
+            ->assertHeader('Content-Length', (string) strlen($pdf));
+
+        // Interleave cleanup with the download before Symfony runs its callback.
+        (new ReplaceResumeService)->delete($candidate);
+        $disk->assertMissing($path);
+        $this->get($url)->assertNotFound();
+
+        $response->assertStreamedContent($pdf);
+    }
+
+    public function test_open_resume_download_keeps_original_bytes_after_replacement(): void
+    {
+        $disk = Storage::fake('local');
+        $path = 'resumes/original.pdf';
+        $original = "%PDF-1.4\nOriginal resume\n%%EOF";
+        $replacement = "%PDF-1.4\nUpdated resume with more detail\n%%EOF";
+        $disk->put($path, $original);
+        $candidate = User::factory()->employee()->create(['resume_path' => $path]);
+        $url = route('resumes.download', $candidate);
+
+        $response = $this->actingAs($candidate)->get($url)->assertOk()->assertDownload('resume.pdf')
+            ->assertHeader('Content-Length', (string) strlen($original));
+
+        (new ReplaceResumeService)->replace($candidate, UploadedFile::fake()->createWithContent('new.pdf', $replacement));
+        $disk->assertMissing($path);
+        $response->assertStreamedContent($original);
+        $this->get($url)->assertOk()->assertDownload('resume.pdf')
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Length', (string) strlen($replacement))
+            ->assertStreamedContent($replacement);
+    }
 
     public function test_candidate_can_update_profile_and_manage_private_pdf(): void
     {

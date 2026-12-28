@@ -15,9 +15,27 @@ class DownloadResumeController extends Controller
         Gate::authorize('downloadResume', $user);
 
         $path = $user->resume_path;
-        $disk = Storage::disk('local');
-        abort_unless($path && $disk->exists($path), 404);
+        abort_if($path === null || $path === '', 404);
 
-        return $disk->download($path, 'resume.pdf');
+        // Cleanup may remove the path before Symfony sends the response body.
+        $stream = Storage::disk('local')->readStream($path);
+        abort_unless(is_resource($stream), 404);
+
+        $metadata = fstat($stream);
+        if ($metadata === false) {
+            fclose($stream);
+            abort(404);
+        }
+
+        return response()->streamDownload(static function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 'resume.pdf', [
+            'Content-Type' => 'application/pdf',
+            'Content-Length' => (string) $metadata['size'],
+        ]);
     }
 }

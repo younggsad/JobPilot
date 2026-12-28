@@ -34,7 +34,7 @@ class CreateNewUser implements CreatesNewUsers
                 ]),
             ],
             'company_name' => [
-                Rule::requiredIf($input['role'] === UserRole::Employer->value),
+                Rule::requiredIf(($input['role'] ?? null) === UserRole::Employer->value),
                 'string',
                 'max:255',
             ],

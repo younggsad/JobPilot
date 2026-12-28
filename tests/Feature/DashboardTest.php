@@ -6,6 +6,7 @@ use App\Enums\EmployerApplicationStatus;
 use App\Enums\JobApplicationStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -62,7 +63,8 @@ class DashboardTest extends TestCase
             'title' => 'Developer', 'description' => 'Build software.',
             'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
         ]);
-        $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello', 'status' => JobApplicationStatus::InReview]);
+        $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello'])
+            ->forceFill(['status' => JobApplicationStatus::InReview])->save();
         $other->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
 
         $this->actingAs($employee)->get(route('dashboard'))
@@ -89,6 +91,36 @@ class DashboardTest extends TestCase
 
         $this->actingAs($employer)->get(route('dashboard'))
             ->assertOk()->assertSeeInOrder(['Companies', '1', 'Published jobs', '1', 'New applications', '1']);
+    }
+
+    public function test_dashboard_metrics_follow_company_and_candidate_visibility(): void
+    {
+        $owner = User::factory()->employer()->create();
+        $candidate = User::factory()->employee()->create();
+        $company = $owner->companies()->create(['name' => 'Acme']);
+        $job = $company->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello'])
+            ->forceFill(['status' => JobApplicationStatus::InReview])->save();
+        $other = User::factory()->employee()->create();
+        $other->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+
+        $company->forceFill(['blocked_at' => now()])->save();
+        $this->assertSame(['Companies' => 1, 'Published jobs' => 0, 'New applications' => 0], $this->metricsFor($owner));
+        $this->assertSame(['My applications' => 0, 'In progress' => 0], $this->metricsFor($candidate));
+
+        $company->forceFill(['blocked_at' => null])->save();
+        $this->assertSame(['My applications' => 1, 'In progress' => 1], $this->metricsFor($candidate));
+        $this->assertSame(1, $this->metricsFor($owner)['New applications']);
+        $other->forceFill(['blocked_at' => now()])->save();
+        $this->assertSame(['Companies' => 1, 'Published jobs' => 1, 'New applications' => 0], $this->metricsFor($owner));
+    }
+
+    private function metricsFor(User $user): array
+    {
+        return array_column(Livewire::actingAs($user)->test('pages::dashboard')->get('metrics'), 'value', 'label');
     }
 
     public function test_admin_dashboard_counts_pending_requests(): void

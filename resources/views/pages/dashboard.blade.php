@@ -29,10 +29,12 @@ new #[Layout('layouts.app'), Title('Dashboard')] class extends Component
             return [
                 ['label' => 'Companies', 'value' => $user->companies()->count()],
                 ['label' => 'Published jobs', 'value' => Job::query()
+                    ->available()
                     ->where('status', JobStatus::Published)
                     ->whereHas('company', fn ($query) => $query->where('user_id', $user->id))
                     ->count()],
                 ['label' => 'New applications', 'value' => JobApplication::query()
+                    ->visible()
                     ->where('status', JobApplicationStatus::Submitted)
                     ->whereHas('job.company', fn ($query) => $query->where('user_id', $user->id))
                     ->count()],
@@ -40,8 +42,8 @@ new #[Layout('layouts.app'), Title('Dashboard')] class extends Component
         }
 
         return [
-            ['label' => 'My applications', 'value' => $user->jobApplications()->count()],
-            ['label' => 'In progress', 'value' => $user->jobApplications()->whereIn('status', [
+            ['label' => 'My applications', 'value' => $user->jobApplications()->visible()->count()],
+            ['label' => 'In progress', 'value' => $user->jobApplications()->visible()->whereIn('status', [
                 JobApplicationStatus::InReview,
                 JobApplicationStatus::Interview,
             ])->count()],
