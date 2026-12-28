@@ -68,23 +68,27 @@ new #[Layout('layouts.app'), Title('Companies')] class extends Component
                             <td class="px-4 py-3">{{ $company->description ?: '—' }}</td>
 
                             <td class="px-4 py-3 text-right">
-                                <flux:button
-                                    :href="route('companies.show', $company)"
-                                    variant="ghost"
-                                    size="sm"
-                                    wire:navigate
-                                >
-                                    View
-                                </flux:button>
+                                @if ($company->blocked_at)
+                                    <flux:badge color="red" size="sm">Blocked</flux:badge>
+                                @else
+                                    <flux:button
+                                        :href="route('companies.show', $company)"
+                                        variant="ghost"
+                                        size="sm"
+                                        wire:navigate
+                                    >
+                                        View
+                                    </flux:button>
 
-                                <flux:button
-                                    :href="route('companies.edit', $company)"
-                                    variant="ghost"
-                                    size="sm"
-                                    wire:navigate
-                                >
-                                    Edit
-                                </flux:button>
+                                    <flux:button
+                                        :href="route('companies.edit', $company)"
+                                        variant="ghost"
+                                        size="sm"
+                                        wire:navigate
+                                    >
+                                        Edit
+                                    </flux:button>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

@@ -20,19 +20,21 @@ class ManageAccountsAndCompaniesTest extends TestCase
         $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee($employee->email);
 
         Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
-            ->call('toggleBlock');
+            ->call('setBlocked', true)
+            ->call('setBlocked', true);
 
         $this->assertNotNull($employee->fresh()->blocked_at);
         $this->actingAs($employee)->get(route('dashboard'))->assertForbidden();
 
         Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
-            ->call('toggleBlock');
+            ->call('setBlocked', false)
+            ->call('setBlocked', false);
 
         $this->assertNull($employee->fresh()->blocked_at);
         $this->actingAs($employee)->get(route('dashboard'))->assertOk();
 
         Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $admin])
-            ->call('toggleBlock')->assertForbidden();
+            ->call('setBlocked', true)->assertForbidden();
     }
 
     public function test_company_block_hides_jobs_and_delete_removes_dependents(): void
@@ -51,15 +53,26 @@ class ManageAccountsAndCompaniesTest extends TestCase
         $employee->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
         $employee->savedJobs()->attach($job);
 
+        $secondTab = Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company]);
         Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
-            ->call('toggleBlock');
+            ->call('setBlocked', true);
+        $secondTab->call('setBlocked', true);
+
+        $this->actingAs($owner)->get(route('companies.index'))->assertSee('Acme')->assertSee('Blocked')
+            ->assertDontSee(route('companies.show', $company))->assertDontSee(route('companies.edit', $company));
+        $this->get(route('companies.show', $company))->assertNotFound();
+        $this->get(route('companies.edit', $company))->assertNotFound();
 
         $this->get(route('careers.index'))->assertDontSee('PHP Developer');
         $this->get(route('careers.show', $job))->assertNotFound();
         $this->actingAs($employee)->get(route('applications.index'))->assertDontSee('PHP Developer');
 
         Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
-            ->call('toggleBlock');
+            ->call('setBlocked', false)
+            ->call('setBlocked', false);
+
+        $this->actingAs($owner)->get(route('companies.index'))
+            ->assertSee(route('companies.show', $company))->assertSee(route('companies.edit', $company));
 
         $this->get(route('careers.show', $job))->assertOk();
 
@@ -96,13 +109,13 @@ class ManageAccountsAndCompaniesTest extends TestCase
         $this->actingAs($owner)->get(route('incoming-applications.index'))->assertSee($employee->name);
 
         Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
-            ->call('toggleBlock');
+            ->call('setBlocked', true);
 
         $this->actingAs($owner)->get(route('incoming-applications.index'))->assertDontSee($employee->name);
         $this->get(route('incoming-applications.show', $application))->assertNotFound();
 
         Livewire::actingAs($admin)->test('pages::admin.users.show', ['user' => $employee])
-            ->call('toggleBlock');
+            ->call('setBlocked', false);
 
         $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertOk();
     }

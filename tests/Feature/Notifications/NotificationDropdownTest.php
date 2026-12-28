@@ -119,6 +119,32 @@ class NotificationDropdownTest extends TestCase
         $this->assertNull($forged->fresh()->read_at);
     }
 
+    public function test_hidden_and_deleted_applications_leave_notifications_unread_without_redirecting(): void
+    {
+        $employer = User::factory()->employer()->create();
+        $candidate = User::factory()->employee()->create();
+        $company = $employer->companies()->create(['name' => 'Acme']);
+        $job = $company->jobs()->create([
+            'title' => 'Developer', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => 'published',
+        ]);
+        $application = $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $incoming = $this->createJobNotification($employer, JobApplicationSubmitted::class, $application->id);
+        $status = $this->createJobNotification($candidate, JobApplicationStatusChanged::class, $application->id);
+        $company->forceFill(['blocked_at' => now()])->save();
+
+        Livewire::actingAs($candidate)->test('notifications.notification-dropdown')
+            ->call('openNotification', $status->id)
+            ->assertNoRedirect()->assertDispatched('modal-show', name: 'application-unavailable');
+        $this->assertNull($status->fresh()->read_at);
+
+        $job->delete();
+        Livewire::actingAs($employer)->test('notifications.notification-dropdown')
+            ->call('openNotification', $incoming->id)
+            ->assertNoRedirect()->assertDispatched('modal-show', name: 'application-unavailable');
+        $this->assertNull($incoming->fresh()->read_at);
+    }
+
     #[DataProvider('notificationActions')]
     public function test_guest_cannot_run_notification_actions(string $action, array $parameters): void
     {

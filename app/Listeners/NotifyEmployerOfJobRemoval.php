@@ -12,6 +12,6 @@ class NotifyEmployerOfJobRemoval
     {
         $employer = User::query()->find($event->employerId);
 
-        $employer?->notify(new JobRemovedByModerator($event->jobTitle, $event->reason));
+        $employer?->notifyNow(new JobRemovedByModerator($event->jobTitle, $event->reason), ['database']);
     }
 }

@@ -24,7 +24,7 @@
 В [routes/web.php](../routes/web.php) замыкание одновременно проверяет права, ищет файл и отдаёт ответ. Перенести его в два места.
 
 1. В `app/Policies/UserPolicy.php` добавить `downloadResume(User $viewer, User $candidate): Response`. Разрешить сотруднику с ролью `employee` собственный файл. Работодателю разрешить доступ только при наличии у кандидата `jobApplications()->visible()` на вакансию компании этого работодателя. Сохранить `whereHas('job.company', …)`. Для остальных вернуть `Response::denyAsNotFound()`.
-2. В `app/Http/Controllers/Web/Resumes/DownloadResumeController.php` реализовать `__invoke(User $user)`. Вызвать `Gate::authorize('downloadResume', $user)`, проверить наличие пути и файла на диске `local`, вернуть `download($user->resume_path, 'resume.pdf')`. Путь всегда брать из БД.
+2. В `DownloadResumeController::__invoke()` после `Gate::authorize('downloadResume', $user)` открыть путь из БД через `Storage::disk('local')->readStream()`. При пустом пути или отсутствии ресурса вернуть 404. С этапа 7.7.2 размер определяет `fstat()`, а callback `streamDownload()` передаёт уже открытый поток как `resume.pdf` и закрывает его в `finally`.
 3. Внутри существующей группы `auth` и `verified` заменить замыкание на `Route::get('resumes/{user}', DownloadResumeController::class)->name('resumes.download');`. Параметр `$user` соответствует `{user}`, поэтому Laravel сам загрузит модель.
 
 **Проверка.** Запустить `php artisan test --filter=CandidateProfileTest`. Дополнить покрытие для скрытого отклика и отсутствующего файла. Чужой пользователь и владелец отсутствующего файла должны получать одинаковый HTTP 404. Обычный отказ Gate с HTTP 403 изменил бы текущее поведение.
@@ -124,7 +124,7 @@ public function store(StoreJobRequest $request, CreateJobService $service): Redi
 
 ## 5. Events и Listeners — удаление вакансии модератором
 
-Лучший первый пример — [ReviewJobReport](../app/Actions/JobReport/ReviewJobReport.php). Когда администратор удаляет вакансию, у одного решения есть две аудитории. Работодатель получает одно уведомление, а авторы всех открытых жалоб получают результат по каждой жалобе. После commit оба уведомления инициируют слушатели `JobListingRemovedByModerator`.
+Лучший первый пример — [ReviewJobReport](../app/Actions/JobReport/ReviewJobReport.php). Когда администратор удаляет вакансию, у одного решения есть две аудитории. Работодатель получает одно уведомление, а авторы всех открытых жалоб получают результат по каждой жалобе. Внутри транзакции оба уведомления инициируют слушатели `JobListingRemovedByModerator`.
 
 | Механизм | Что означает | Пример |
 | --- | --- | --- |
@@ -136,13 +136,13 @@ public function store(StoreJobRequest $request, CreateJobService $service): Redi
 
 1. Оставить в Action проверку администратора, транзакцию, блокировки, проверку `pending`, обновление всех открытых жалоб и удаление вакансии. Отклонение одной жалобы остаётся отдельной веткой без события удаления.
 2. Перед удалением собрать снимок данных для `app/Events/JobListingRemovedByModerator.php` — ID и название вакансии, ID владельца компании, причина решения и список записей `reportId, userId, jobTitle` из обработанных жалоб. Название в жалобе может отличаться от текущего. После удаления нельзя рассчитывать на повторную загрузку вакансии.
-3. Вместо двух прямых вызовов `notify()` в ветке удаления вызвать `event($event)` один раз после `$job->delete()` внутри транзакции. Событие реализует `Illuminate\Contracts\Events\ShouldDispatchAfterCommit`. Laravel передаст его слушателям после успешного commit. Откат не должен приводить к рассылке.
+3. Вызвать `event($event)` один раз после `$job->delete()` внутри транзакции. С этапа 7.6.2 событие синхронное. Исключение из слушателя должно дойти до `DB::transaction()`.
 4. В `app/Listeners/NotifyEmployerOfJobRemoval.php` определить `handle(JobListingRemovedByModerator $event): void`. Найти получателя по ID и вызвать существующее уведомление `JobRemovedByModerator` один раз.
 5. В `app/Listeners/NotifyReportersOfJobRemoval.php` принять то же событие. Одним запросом загрузить пользователей, индексировать по ID и пройти по снимкам жалоб. Для каждой отправить `JobReportReviewed` со статусом `removed`. Пропустить удалённого пользователя. Проверить через `php artisan event:list`, что каждый слушатель зарегистрирован один раз.
 
-Оба слушателя можно оставить синхронными. Уведомления уже реализуют `ShouldQueue`, поэтому worker выполнит доставку. Если после commit постановка в очередь завершится ошибкой, решение модератора сохранится. Для гарантированной доставки потребуется отдельно хранить недоставленные сообщения и учитывать повторы.
+Оба слушателя вызывают `notifyNow($notification, ['database'])`. Внутренние уведомления записываются на том же подключении до commit. Не добавлять сюда необратимые внешние действия. Для них нужна отдельная обработка после commit.
 
-**Проверка в [JobReportsTest](../tests/Feature/Careers/JobReportsTest.php).** С `Event::fake([JobListingRemovedByModerator::class])` проверить одно событие на две открытые жалобы и отсутствие события при отказе в доступе, отклонении жалобы, повторном решении и откате. Отдельно с настоящими слушателями и `Notification::fake()` проверить одно уведомление владельцу и по одному на каждую обработанную жалобу. Уже закрытые жалобы не участвуют.
+**Проверка в [JobReportsTest](../tests/Feature/Careers/JobReportsTest.php).** С `Event::fake([JobListingRemovedByModerator::class])` проверить одно событие на две открытые жалобы и отсутствие события при отказе в доступе, отклонении жалобы и повторном решении. Отдельно с настоящими слушателями и `Notification::fake()` проверить одно уведомление владельцу и по одному на каждую обработанную жалобу. Уже закрытые жалобы не участвуют. При внешнем rollback проверяем исчезновение записей notifications. [JobRemovalTransactionTest](../tests/Feature/Careers/JobRemovalTransactionTest.php) проверяет отказ второго INSERT и повтор решения.
 
 ### Где связать Event → Listener → Job
 

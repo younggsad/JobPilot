@@ -118,9 +118,8 @@ class JobReportsTest extends TestCase
         ], $event->reports);
     }
 
-    public function test_outer_rollback_discards_removal_and_its_event(): void
+    public function test_outer_rollback_discards_removal_and_its_notifications(): void
     {
-        Event::fake([JobListingRemovedByModerator::class]);
         $job = $this->createJob();
         $report = $this->createReport($job, User::factory()->employee()->create());
         $admin = User::factory()->admin()->create();
@@ -129,14 +128,14 @@ class JobReportsTest extends TestCase
         try {
             (new ReviewJobReport)->execute($admin, $report, true, 'Spam');
             $this->assertModelMissing($job);
-            Event::assertNotDispatched(JobListingRemovedByModerator::class);
+            $this->assertDatabaseCount('notifications', 2);
         } finally {
             DB::rollBack();
         }
 
         $this->assertModelExists($job);
         $this->assertSame('pending', $report->fresh()->status);
-        Event::assertNotDispatched(JobListingRemovedByModerator::class);
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_guests_and_other_roles_cannot_submit_or_review_reports(): void

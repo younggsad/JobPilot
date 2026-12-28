@@ -2,10 +2,9 @@
 
 namespace App\Events;
 
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
-class JobListingRemovedByModerator implements ShouldDispatchAfterCommit
+class JobListingRemovedByModerator
 {
     use Dispatchable;
 

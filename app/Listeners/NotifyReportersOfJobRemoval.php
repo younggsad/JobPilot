@@ -18,7 +18,7 @@ class NotifyReportersOfJobRemoval
         foreach ($event->reports as $report) {
             $reporter = $reporters->get($report['userId']);
 
-            $reporter?->notify(new JobReportReviewed($report['jobTitle'], 'removed', $event->reason));
+            $reporter?->notifyNow(new JobReportReviewed($report['jobTitle'], 'removed', $event->reason), ['database']);
         }
     }
 }

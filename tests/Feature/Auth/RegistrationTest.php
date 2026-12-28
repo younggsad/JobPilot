@@ -74,6 +74,35 @@ class RegistrationTest extends TestCase
         ]);
     }
 
+    public function test_registration_without_a_role_returns_a_validation_error(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Jane Doe',
+            'email' => 'missing-role@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors('role')->assertSessionDoesntHaveErrors('company_name');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('employer_applications', 0);
+    }
+
+    public function test_employer_registration_requires_a_company_name(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Jane Employer',
+            'email' => 'employer@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'role' => UserRole::Employer->value,
+        ])->assertSessionHasErrors('company_name');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('employer_applications', 0);
+    }
+
     public function test_users_cannot_register_with_an_invalid_role(): void
     {
         $this->post(route('register.store'), [
