@@ -21,7 +21,7 @@ class JobApplicationPolicy
 
     public function create(User $user, Job $job): bool
     {
-        return $user->isEmployee() && $user->hasVerifiedEmail() && $job->status === JobStatus::Published
+        return $user->isEmployee() && $user->hasVerifiedEmail() && $user->blocked_at === null && $job->status === JobStatus::Published
             && Job::query()->available()->whereKey($job)->exists();
     }
 
@@ -29,10 +29,7 @@ class JobApplicationPolicy
     {
         return $user->isEmployer()
             && $user->hasVerifiedEmail()
-            && JobApplication::query()->visible()->whereKey($jobApplication)->exists()
-            && $jobApplication->job()
-                ->whereHas('company', fn ($query) => $query->where('user_id', $user->id))
-                ->whereHas('company', fn ($query) => $query->whereNull('blocked_at'))
-                ->exists();
+            && $user->blocked_at === null
+            && JobApplication::query()->incomingFor($user)->whereKey($jobApplication)->exists();
     }
 }

@@ -16,8 +16,7 @@ class UserPolicy
     {
         $ownsResume = $viewer->id === $candidate->id && $viewer->isEmployee();
         $hasApplication = $viewer->isEmployer() && $candidate->jobApplications()
-            ->visible()
-            ->whereHas('job.company', fn ($query) => $query->where('user_id', $viewer->id))
+            ->incomingFor($viewer)
             ->exists();
 
         return $ownsResume || $hasApplication

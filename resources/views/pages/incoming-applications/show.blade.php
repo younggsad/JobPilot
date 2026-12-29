@@ -4,6 +4,7 @@ use App\Actions\JobApplication\UpdateJobApplicationStatus;
 use App\Enums\JobApplicationStatus;
 use App\Models\JobApplication;
 use App\Models\User;
+use App\Queries\JobApplicationsQuery;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -15,13 +16,14 @@ new #[Layout('layouts.app'), Title('Incoming Application')] class extends Compon
     #[Locked]
     public JobApplication $application;
 
-    public function mount(JobApplication $application): void
+    public function mount(JobApplication $application, JobApplicationsQuery $query): void
     {
-        $this->application = JobApplication::query()
-            ->visible()
-            ->whereHas('job.company', fn ($query) => $query->where('user_id', auth()->id()))
-            ->with(['job.company', 'user'])
-            ->findOrFail($application->id);
+        $this->application = $query->findIncoming(auth()->user(), $application->id);
+    }
+
+    public function hydrate(JobApplicationsQuery $query): void
+    {
+        $this->application = $query->findIncoming(auth()->user(), $this->application->id);
     }
 
     public function changeStatus(string $status, UpdateJobApplicationStatus $action): void

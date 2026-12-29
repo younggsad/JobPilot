@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class SubmitJobApplication
 {
+    public function __construct(private readonly JobApplicationLock $lock) {}
+
     public function execute(User $user, Job $job, string $coverLetter): JobApplication
     {
         $validated = Validator::make(
@@ -21,7 +23,8 @@ class SubmitJobApplication
         )->validate();
 
         return DB::transaction(function () use ($user, $job, $validated): JobApplication {
-            $lockedJob = Job::query()->lockForUpdate()->findOrFail($job->id);
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $lockedJob = $this->lock->job($job->id);
 
             Gate::forUser($user)->authorize('create', [JobApplication::class, $lockedJob]);
 
@@ -36,7 +39,6 @@ class SubmitJobApplication
                 'cover_letter' => $validated['cover_letter'],
             ]);
 
-            $lockedJob->load('company.user');
             $lockedJob->company->user->notify(new JobApplicationSubmitted(
                 applicationId: $application->id,
                 jobTitle: $lockedJob->title,
