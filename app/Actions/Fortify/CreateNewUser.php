@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Actions\EmployerApplication\CreateEmployerApplication;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Dto\EmployerApplication\EmployerApplicationData;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ class CreateNewUser implements CreatesNewUsers
 {
     use PasswordValidationRules, ProfileValidationRules;
 
+    public function __construct(private readonly CreateEmployerApplication $applications) {}
+
     /**
      * Validate and create a newly registered user.
      *
@@ -23,7 +26,7 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
-        Validator::make($input, [
+        $validated = Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             'role' => [
@@ -42,22 +45,18 @@ class CreateNewUser implements CreatesNewUsers
             'description' => ['nullable', 'string', 'max:10000'],
         ])->validate();
 
-        return DB::transaction(function () use ($input): User {
+        return DB::transaction(function () use ($validated): User {
             $user = User::create([
-                'name' => $input['name'],
-                'email' => $input['email'],
-                'password' => $input['password'],
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
             ]);
 
             $user->role = UserRole::Employee;
             $user->save();
 
-            if ($input['role'] === UserRole::Employer->value) {
-                app(CreateEmployerApplication::class)->execute($user, [
-                    'company_name' => $input['company_name'],
-                    'company_website' => $input['company_website'] ?? null,
-                    'description' => $input['description'] ?? null,
-                ]);
+            if ($validated['role'] === UserRole::Employer->value) {
+                $this->applications->execute($user, EmployerApplicationData::fromValidated($validated));
             }
 
             return $user;

@@ -16,7 +16,7 @@ class EmployerApplicationIndexTest extends TestCase
 
     public function test_employee_can_view_employer_applications_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employee()->create();
 
         $this->actingAs($user)
             ->get(route('employer-applications.index'))
@@ -31,8 +31,8 @@ class EmployerApplicationIndexTest extends TestCase
 
     public function test_user_can_see_only_their_own_applications(): void
     {
-        $user = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $user = User::factory()->employee()->create();
+        $anotherUser = User::factory()->employee()->create();
 
         $user->employerApplications()->create([
             'company_name' => 'My Company',
@@ -55,7 +55,7 @@ class EmployerApplicationIndexTest extends TestCase
     {
         Notification::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->employee()->create();
 
         Livewire::actingAs($user)
             ->test('pages::employer-applications.index')
@@ -81,7 +81,7 @@ class EmployerApplicationIndexTest extends TestCase
 
     public function test_user_cannot_submit_another_pending_application(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employee()->create();
 
         $user->employerApplications()->create([
             'company_name' => 'Existing Company',
@@ -101,7 +101,7 @@ class EmployerApplicationIndexTest extends TestCase
     {
         Notification::fake();
 
-        $user = User::factory()->create();
+        $user = User::factory()->employee()->create();
 
         $user->employerApplications()->create([
             'company_name' => 'Rejected Company',
@@ -114,6 +114,13 @@ class EmployerApplicationIndexTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
+        $this->assertDatabaseHas('employer_applications', [
+            'user_id' => $user->id,
+            'company_name' => 'New Company',
+            'company_website' => null,
+            'description' => null,
+            'status' => EmployerApplicationStatus::Pending->value,
+        ]);
         $this->assertDatabaseCount('employer_applications', 2);
     }
 }

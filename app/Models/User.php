@@ -129,7 +129,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function canSubmitEmployerApplication(): bool
     {
-        return ! $this->isEmployer()
+        return $this->isEmployee()
+            && $this->blocked_at === null
             && ! $this->employerApplications()
                 ->whereIn('status', [
                     EmployerApplicationStatus::Pending->value,

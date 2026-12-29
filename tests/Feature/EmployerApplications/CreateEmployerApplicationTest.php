@@ -3,6 +3,7 @@
 namespace Tests\Feature\EmployerApplications;
 
 use App\Actions\EmployerApplication\CreateEmployerApplication;
+use App\Dto\EmployerApplication\EmployerApplicationData;
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\User;
@@ -22,11 +23,11 @@ class CreateEmployerApplicationTest extends TestCase
 
         $user = User::factory()->create();
 
-        $application = app(CreateEmployerApplication::class)->execute($user, [
-            'company_name' => 'Acme Inc.',
-            'company_website' => 'https://example.com',
-            'description' => 'Software development company.',
-        ]);
+        $application = app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData(
+            companyName: 'Acme Inc.',
+            companyWebsite: 'https://example.com',
+            description: 'Software development company.',
+        ));
 
         $this->assertDatabaseHas('employer_applications', [
             'id' => $application->id,
@@ -58,9 +59,9 @@ class CreateEmployerApplicationTest extends TestCase
         ]);
 
         try {
-            app(CreateEmployerApplication::class)->execute($user, [
-                'company_name' => 'Another Company',
-            ]);
+            app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData(
+                companyName: 'Another Company',
+            ));
         } catch (ValidationException) {
             Notification::assertNothingSent();
 
@@ -81,9 +82,9 @@ class CreateEmployerApplicationTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        app(CreateEmployerApplication::class)->execute($user, [
-            'company_name' => 'Another Company',
-        ]);
+        app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData(
+            companyName: 'Another Company',
+        ));
     }
 
     public function test_it_allows_a_new_application_after_rejection(): void
@@ -97,9 +98,9 @@ class CreateEmployerApplicationTest extends TestCase
             'status' => EmployerApplicationStatus::Rejected,
         ]);
 
-        $application = app(CreateEmployerApplication::class)->execute($user, [
-            'company_name' => 'Another Company',
-        ]);
+        $application = app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData(
+            companyName: 'Another Company',
+        ));
 
         $this->assertSame(
             EmployerApplicationStatus::Pending,
@@ -118,8 +119,25 @@ class CreateEmployerApplicationTest extends TestCase
 
         $this->expectException(ValidationException::class);
 
-        app(CreateEmployerApplication::class)->execute($staleUser, [
-            'company_name' => 'Another Company',
-        ]);
+        app(CreateEmployerApplication::class)->execute($staleUser, new EmployerApplicationData(
+            companyName: 'Another Company',
+        ));
+    }
+
+    public function test_admin_and_blocked_employee_cannot_apply(): void
+    {
+        Notification::fake();
+        $employee = User::factory()->employee()->create();
+        $employee->fresh()->forceFill(['blocked_at' => now()])->save();
+        foreach ([$employee, User::factory()->admin()->create()] as $user) {
+            try {
+                app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData('Acme'));
+                $this->fail('An ineligible user submitted an application.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('role', $exception->errors());
+            }
+        }
+        $this->assertDatabaseCount('employer_applications', 0);
+        Notification::assertNothingSent();
     }
 }

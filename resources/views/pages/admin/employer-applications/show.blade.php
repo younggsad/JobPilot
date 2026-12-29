@@ -23,6 +23,7 @@ new #[Layout('layouts.app'), Title('Review Employer Application')] class extends
     public function approve(ReviewEmployerApplication $action): void
     {
         $action->execute(
+            auth()->user(),
             $this->application,
             EmployerApplicationStatus::Approved,
         );
@@ -39,6 +40,7 @@ new #[Layout('layouts.app'), Title('Review Employer Application')] class extends
         ]);
 
         $action->execute(
+            auth()->user(),
             $this->application,
             EmployerApplicationStatus::Rejected,
             $validated['rejection_reason'],

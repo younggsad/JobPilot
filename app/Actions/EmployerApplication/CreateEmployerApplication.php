@@ -2,6 +2,7 @@
 
 namespace App\Actions\EmployerApplication;
 
+use App\Dto\EmployerApplication\EmployerApplicationData;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\EmployerApplication;
 use App\Models\User;
@@ -11,16 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class CreateEmployerApplication
 {
-    /**
-     * Create an employer application for the given user.
-     *
-     * @param array{
-     *     company_name: string,
-     *     company_website?: string|null,
-     *     description?: string|null
-     * } $data
-     */
-    public function execute(User $user, array $data): EmployerApplication
+    public function execute(User $user, EmployerApplicationData $data): EmployerApplication
     {
         return DB::transaction(function () use ($user, $data): EmployerApplication {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
@@ -32,9 +24,9 @@ class CreateEmployerApplication
             }
 
             $application = $lockedUser->employerApplications()->create([
-                'company_name' => $data['company_name'],
-                'company_website' => $data['company_website'] ?? null,
-                'description' => $data['description'] ?? null,
+                'company_name' => $data->companyName,
+                'company_website' => $data->companyWebsite,
+                'description' => $data->description,
                 'status' => EmployerApplicationStatus::Pending,
             ]);
 
