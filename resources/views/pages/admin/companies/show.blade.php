@@ -29,19 +29,6 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
             $this->company = $company->load('user');
         });
     }
-
-    public function delete(): void
-    {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function (): void {
-            $company = Company::query()->lockForUpdate()->findOrFail($this->company->id);
-            $company->jobs()->delete();
-            $company->delete();
-        });
-
-        $this->redirectRoute('admin.companies.index', navigate: true);
-    }
 }; ?>
 
 <div class="w-full max-w-3xl space-y-6">
@@ -68,6 +55,10 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         title="Delete company?"
         description="This permanently deletes its jobs and applications."
     >
-        <flux:button variant="danger" wire:click="delete">Delete company</flux:button>
+        <form method="POST" action="{{ route('admin.companies.destroy', $company) }}">
+            @csrf
+            @method('DELETE')
+            <flux:button variant="danger" type="submit">Delete company</flux:button>
+        </form>
     </x-modals.confirm-delete>
 </div>

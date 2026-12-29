@@ -4,7 +4,6 @@ namespace Tests\Feature\Companies;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class CompanyCreationTest extends TestCase
@@ -27,16 +26,16 @@ class CompanyCreationTest extends TestCase
 
     public function test_user_can_create_a_company(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $this->actingAs($user);
 
-        Livewire::test('pages::companies.create')
-            ->set('name', 'Acme Corporation')
-            ->set('website', 'https://example.com')
-            ->set('description', 'Software development company')
-            ->call('save')
-            ->assertHasNoErrors()
+        $this->post(route('companies.store'), [
+            'name' => 'Acme Corporation',
+            'website' => 'https://example.com',
+            'description' => 'Software development company',
+        ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect(route('companies.index'));
 
         $this->assertDatabaseHas('companies', [
@@ -49,29 +48,25 @@ class CompanyCreationTest extends TestCase
 
     public function test_company_name_is_required(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->employer()->create());
 
-        Livewire::test('pages::companies.create')
-            ->set('name', '')
-            ->call('save')
-            ->assertHasErrors([
-                'name' => 'required',
-            ]);
+        $this->post(route('companies.store'), [
+            'name' => '',
+        ])
+            ->assertSessionHasErrors(['name']);
 
         $this->assertDatabaseCount('companies', 0);
     }
 
     public function test_website_must_be_a_valid_url(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->employer()->create());
 
-        Livewire::test('pages::companies.create')
-            ->set('name', 'Acme Corporation')
-            ->set('website', 'not-a-url')
-            ->call('save')
-            ->assertHasErrors([
-                'website' => 'url',
-            ]);
+        $this->post(route('companies.store'), [
+            'name' => 'Acme Corporation',
+            'website' => 'not-a-url',
+        ])
+            ->assertSessionHasErrors(['website']);
 
         $this->assertDatabaseCount('companies', 0);
     }
