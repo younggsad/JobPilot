@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Web\Companies\CompanyController;
+use App\Http\Controllers\Web\Companies\DestroyAdminCompanyController;
 use App\Http\Controllers\Web\Jobs\CloseJobController;
 use App\Http\Controllers\Web\Jobs\JobController;
 use App\Http\Controllers\Web\Jobs\PublishJobController;
@@ -47,6 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::livewire('users', 'pages::admin.users.index')->name('users.index');
             Route::livewire('users/{user}', 'pages::admin.users.show')->name('users.show');
+            Route::delete('companies/{company}', DestroyAdminCompanyController::class)->name('companies.destroy');
             Route::livewire('companies', 'pages::admin.companies.index')->name('companies.index');
             Route::livewire('companies/{company}', 'pages::admin.companies.show')->name('companies.show');
             Route::livewire('job-reports', 'pages::admin.job-reports.index')->name('job-reports.index');
@@ -56,11 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
     Route::middleware('role:employer')->group(function () {
-        Route::livewire('companies', 'pages::companies.index')->name('companies.index');
-        Route::livewire('companies/create', 'pages::companies.create')->name('companies.create');
-        Route::livewire('companies/{company}', 'pages::companies.show')->name('companies.show');
-        Route::livewire('companies/{company}/edit', 'pages::companies.edit')->name('companies.edit');
-
+        Route::resource('companies', CompanyController::class);
         Route::resource('jobs', JobController::class);
         Route::patch('jobs/{job}/publish', PublishJobController::class)->name('jobs.publish');
         Route::patch('jobs/{job}/close', CloseJobController::class)->name('jobs.close');

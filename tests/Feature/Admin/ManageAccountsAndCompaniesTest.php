@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\JobStatus;
+use App\Models\JobReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -76,9 +77,14 @@ class ManageAccountsAndCompaniesTest extends TestCase
 
         $this->get(route('careers.show', $job))->assertOk();
 
-        Livewire::actingAs($admin)->test('pages::admin.companies.show', ['company' => $company])
-            ->call('delete')->assertRedirect(route('admin.companies.index'));
-
+        $report = JobReport::query()->create([
+            'user_id' => $employee->id, 'job_id' => $job->id, 'job_title' => $job->title, 'reason' => 'Misleading information.',
+        ]);
+        $this->actingAs($admin)->delete(route('admin.companies.destroy', $company))
+            ->assertRedirect(route('admin.companies.index'));
+        $this->assertDatabaseHas('job_reports', [
+            'id' => $report->id, 'job_id' => null, 'job_title' => $job->title, 'status' => 'pending',
+        ]);
         $this->assertDatabaseMissing('companies', ['id' => $company->id]);
         $this->assertDatabaseMissing('job_listings', ['id' => $job->id]);
         $this->assertDatabaseCount('job_applications', 0);
