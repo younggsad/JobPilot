@@ -41,10 +41,14 @@ class JobPolicy
             && $this->ownsJob($user, $job);
     }
 
+    public function manageSavedJobs(User $user): bool
+    {
+        return $user->isEmployee() && $user->hasVerifiedEmail() && $user->blocked_at === null;
+    }
+
     public function save(User $user, Job $job): bool
     {
-        return $user->isEmployee()
-            && $user->hasVerifiedEmail()
+        return $this->manageSavedJobs($user)
             && $job->status === JobStatus::Published
             && Job::query()->available()->whereKey($job)->exists();
     }
