@@ -31,16 +31,16 @@
 
 ## 2. Полный цикл — создание вакансии
 
-Создание вакансии перенесено в два этапа. Сначала запись выделена в сервис, затем [Blade-форма](../resources/views/jobs/create.blade.php) и [CreateJobController](../app/Http/Controllers/Web/Jobs/CreateJobController.php) заменили страницу Livewire. Редактирование продолжает использовать Livewire.
+Создание вакансии перенесено в два этапа. Сначала запись выделена в сервис, затем [Blade-форма](../resources/views/jobs/create.blade.php) и [JobController](../app/Http/Controllers/Web/Jobs/JobController.php) заменили страницу Livewire. В 8.4 обе формы используют JobController и Blade.
 
 ### 2.1. Сначала вынести запись, сохранив Livewire
 
 | Предлагаемый файл в app/ | Ответственность |
 | --- | --- |
-| `Dto/Job/CreateJobDto.php` | `final readonly` объект. Метод `fromValidated(array $data)` явно выбирает поля и приводит типы. |
-| `Repositories/Interfaces/JobRepositoryInterface.php` | Определяет доступные операции, например `createDraft(Company $company, CreateJobDto $data): Job`. |
+| `Dto/Job/JobData.php` | `final readonly` объект. Метод `fromValidated(array $data)` явно выбирает поля и приводит типы. |
+| `Repositories/Interfaces/JobRepositoryInterface.php` | Определяет доступные операции, например `createDraft(Company $company, JobData $data): Job`. |
 | `Repositories/Eloquent/JobRepository.php` | Реализует запись через `$company->jobs()->create(...)`. Явно задаёт `JobStatus::Draft`. |
-| `Services/Job/CreateJobService.php` | `execute(User $actor, CreateJobDto $data): Job` проверяет право создания и доступность компании, вызывает репозиторий. |
+| `Services/Job/CreateJobService.php` | `execute(User $actor, JobData $data): Job` проверяет право создания и доступность компании, вызывает репозиторий. |
 
 В `AppServiceProvider::register()` добавить привязку. Контейнер Laravel по типу аргумента конструктора поймёт, какой объект передать сервису.
 
@@ -53,7 +53,7 @@ DTO содержит `int $companyId`, строки `title` и `description`, nu
 Сервис получает `JobRepositoryInterface $jobs` через конструктор. В транзакции он сначала блокирует строку пользователя и проверяет актуальные права, затем блокирует выбранную компанию до окончания записи.
 
 ```php
-public function execute(User $actor, CreateJobDto $data): Job
+public function execute(User $actor, JobData $data): Job
 {
     return DB::transaction(function () use ($actor, $data): Job {
         $lockedActor = User::query()->lockForUpdate()->findOrFail($actor->id);
@@ -77,11 +77,11 @@ public function execute(User $actor, CreateJobDto $data): Job
 Внутри текущей группы работодателя заменить только маршрут создания. Сохранить `jobs/create` выше `jobs/{job}`.
 
 ```php
-Route::get('jobs/create', [CreateJobController::class, 'create'])->name('jobs.create');
-Route::post('jobs', [CreateJobController::class, 'store'])->name('jobs.store');
+Route::get('jobs/create', [JobController::class, 'create'])->name('jobs.create');
+Route::post('jobs', [JobController::class, 'store'])->name('jobs.store');
 ```
 
-- `Http/Controllers/Web/Jobs/CreateJobController::create()` проверяет `JobPolicy::create` и передаёт в `view('jobs.create')` компании текущего пользователя без `blocked_at`, отсортированные по имени.
+- `Http/Controllers/Web/Jobs/JobController::create()` проверяет `JobPolicy::create` и передаёт в `view('jobs.create')` компании текущего пользователя без `blocked_at`, отсортированные по имени.
 - `Http/Requests/Job/StoreJobRequest` отвечает за ввод. Проверку права на запись оставить в CreateJobService. В `prepareForValidation()` учесть, что HTML отправляет строки и пропускает снятый checkbox. Задать отсутствующему флагу false, преобразовать допустимые 0/1 в bool до [JobListingValidation::normalize()](../app/Validation/JobListingValidation.php). Сохранить `rules($this->user()->id)` и `messages()` этого класса. В `toDto()` использовать только `validated()`.
 - В `resources/views/jobs/create.blade.php` сохранить оформление Flux. Заменить `wire:submit` и `wire:model` на `method="POST"`, `action="{{ route('jobs.store') }}"`, `@csrf`, `name`, `old()` и ошибки полей. Проверить переключатель зарплаты и восстановление ввода после ошибки.
 - В `store()` останутся вызов сервиса и HTTP-ответ.
@@ -155,3 +155,62 @@ public function store(StoreJobRequest $request, CreateJobService $service): Redi
 - [SubmitJobApplication](../app/Actions/JobApplication/SubmitJobApplication.php) уже выполняет работу прикладного сервиса. Внутри транзакции загружает вакансию с блокировкой, проверяет Policy и дубликат, создаёт отклик и уведомляет работодателя. Сохранить один класс на операцию. Если для сдачи требуется каталог Services, перенести этот класс с обновлением вызовов и тестов, без дополнительного класса-посредника.
 - Оставить связи и повторно используемые scopes в моделях, правила доступа в Policies, аутентификацию в Fortify. Для первого модуля достаточно одного контракта репозитория. Общий CRUD-репозиторий, Elasticsearch и ClickHouse не нужны для перечисленных сценариев.
 - Принимать каждый раздел отдельно. Для PHP запускать профильные тесты, перед объединением — `composer ci:check`. Для изменений Blade дополнительно выполнить `npm run build` и проверить через Playwright на телефоне и десктопе форму, ошибки, каталог и скачивание. После реализации обновить описание фактической архитектуры и [план](../plan/ROADMAP.md).
+
+## 8. Jobs
+
+База — develop на 6154b55. Согласовано общее [направление](ARCHITECTURE.md#согласованное-направление-рефакторинга). Архитектура Jobs согласована. Выполнены шаги 8.0–8.8.
+
+### Исходное состояние на шаге 8.0
+
+| Сценарий | Реализация и ограничения |
+|---|---|
+| Создание | [JobController](../app/Http/Controllers/Web/Jobs/JobController.php) и [StoreJobRequest](../app/Http/Requests/Job/StoreJobRequest.php) передают JobData в [CreateJobService](../app/Services/Job/CreateJobService.php). В транзакции блокируются пользователь и выбранная компания. Репозиторий создаёт Draft через связь. |
+| Редактирование | [jobs/edit](../resources/views/jobs/edit.blade.php) проверяет update, повторно ищет компанию пользователя и вызывает update модели. [Job](../app/Models/Job.php#L16) не допускает массовое заполнение company_id. В изолированной проверке Livewire запросил компанию 2, сохранил новое название и оставил компанию 1. [JobUpdateTest](../tests/Feature/Jobs/JobUpdateTest.php) проверяет прежнюю компанию и запрет чужой, но не перенос между своими. |
+| Список | [jobs/index](../resources/views/jobs/index.blade.php) фильтрует доступность и владельца, подгружает company, выдаёт по 20 записей всех статусов. Для равных created_at порядок не задан. |
+| Карточка | [jobs/show](../resources/views/jobs/show.blade.php) проверяет view. Методы publish, close, delete проверяют Policy и меняют модель без общей транзакции с проверкой. [JobPolicy](../app/Policies/JobPolicy.php) разрешает Draft → Published → Closed. Ограничения редактирования по статусу нет. |
+| Зависимости | [Careers](../resources/views/pages/careers/index.blade.php#L66) использует тот же контракт репозитория. Закрытие сохраняет отклики и сохранения. Удаление каскадно удаляет их, job_reports.job_id становится NULL. [Модерация](../app/Actions/JobReport/ReviewJobReport.php) отдельно закрывает жалобы и уведомляет получателей. |
+
+### Согласованный HTTP-контракт
+
+Сохранить группу auth, verified, role:employer и проверку блокировки аккаунта. Для стандартного CRUD использовать JobController с resource-маршрутами. Отдельные invokable-контроллеры для команд публикации и закрытия.
+
+| HTTP | Имя | Обработчик | Результат |
+|---|---|---|---|
+| GET /jobs | jobs.index | JobController@index | Страница работодателя |
+| GET /jobs/create | jobs.create | JobController@create | Форма создания |
+| POST /jobs | jobs.store | JobController@store | Draft → jobs.index |
+| GET /jobs/{job} | jobs.show | JobController@show | Карточка |
+| GET /jobs/{job}/edit | jobs.edit | JobController@edit | Форма изменения |
+| PUT/PATCH /jobs/{job} | jobs.update | JobController@update | Полная форма → jobs.show |
+| PATCH /jobs/{job}/publish | jobs.publish | PublishJobController | Только Draft → Published, затем jobs.show |
+| PATCH /jobs/{job}/close | jobs.close | CloseJobController | Только Published → Closed, затем jobs.show |
+| DELETE /jobs/{job} | jobs.destroy | JobController@destroy | Удаление владельцем → jobs.index |
+
+### Распределение обязанностей
+
+- StoreJobRequest и UpdateJobRequest используют общие нормализацию, правила и сообщения JobListingValidation. Вынести общую подготовку HTTP-полей и toDto() при появлении второго Request. Авторизовать редактирование до выдачи ошибок полей и повторно при записи по актуальной модели. Для команд без входных полей достаточны привязка модели и Policy.
+- Использовать общий JobData. Оставить companyId и восемь полей вакансии. Не принимать status, владельца и служебные поля. JobFiltersDto остаётся отдельным контрактом Careers.
+- В JobRepositoryInterface сохранить createDraft(Company, JobData) и paginatePublished(JobFiltersDto), добавить update(Job, Company, JobData). В реализации переиспользовать явный набор полей. Для смены компании вызвать company()->associate($company) после проверки прав и сохранить один раз. Не расширять Fillable для company_id. Статус задаётся при создании и явной смене статуса.
+- CreateJobService, UpdateJobService, PublishJobService, CloseJobService и DeleteJobService получают пользователя явно. Один execute() на операцию. Сервис владеет транзакцией. Для простых смен статуса и удаления допустима прямая запись через Eloquent. Не добавлять универсальный метод обновления произвольным массивом.
+- Для списка используется EmployerJobsQuery::paginate(User). Сохранить available(), владельца, with('company'), 20 записей. Добавить id DESC после created_at DESC. Формы используют один запрос доступных компаний, сортировка по name. Careers и Saved Jobs не переносить.
+- При переходе на Blade сохранить x-jobs.form-fields, Flux, подтверждения и английские надписи. В форме приоритет old() → текущее значение → дефолт. Сохранить 0, пустую зарплату, EUR, преобразование Enum и отображение decimal:2. Убрать wire:model редактора после отключения старой страницы. Формы мутаций используют CSRF и подмену HTTP-метода.
+
+### Права и конкурентная запись
+
+Для изменения существующей записи предлагается внутри транзакции заблокировать актуального пользователя, затем исходную и целевую компании владельца по возрастанию ID, затем вакансию. Перечитать её company_id и статус. Если принадлежность уже изменилась, прервать операцию без записи. Не доверять полям модели из запроса. Для выбора исходной компании использовать сохранённую связь, а не company_id из формы. Сверить порядок с удалением компании и модерацией на PostgreSQL.
+
+Сохранить различие между ошибкой поля при подмене компании, запретом действия и отсутствием доступной записи. Проверить права при прямом вызове сервиса без HTTP-сессии. Повторный publish и close не меняют данные. Блокировки не решают конфликт двух редакторов, открывших одну форму. Контроль версий текста требует отдельного решения.
+
+### Порядок переноса
+
+- [x] 8.0. Сверить код, выполнить исходный набор и воспроизвести смену компании.
+- [x] 8.1. Исправлен перенос Draft между активными компаниями владельца через associate(). JobUpdateTest проверяет перенос, чужую и заблокированную компании, сохранение статуса, подмену status и публикацию при открытой форме.
+- [x] 8.2. JobData и единый список полей в JobRepository. Проверены преобразования, создание Draft, смена связи, сохранение статуса и Careers.
+- [x] 8.3. Livewire вызывает UpdateJobService. Проверены блокировки PostgreSQL, откат и актуальность прав.
+- [x] 8.4. JobController, UpdateJobRequest и общая Blade-форма. JobUpdateTest проверяет GET, PUT, PATCH, права, конфликты, old(), зарплату и redirect.
+- [x] 8.5. Вынести публикацию, закрытие и удаление в сервисы. Подключить к текущей карточке. Проверить JobLifecycleTest и JobDeletionTest, повторные действия, каскады и отсутствие события модератора при удалении владельцем.
+- [x] 8.6. Перевести карточку и команды на HTTP. Сохранить модалки и Cancel. Заменить проверки Livewire на HTTP и браузерные проверки поведения, удалить старую карточку.
+- [x] 8.7. Перевести список на Query и Blade, завершить resource-маршруты. Проверить JobIndexTest и JobIndexPaginationTest, одинаковые даты на границе страниц и отсутствие N+1.
+- [x] 8.8. Проверить маршрут от создания до удаления, RoleAccessTest, Careers, отклики, сохранения и модерацию. На PostgreSQL проверить оба порядка блокировки компании и изменения вакансии двумя соединениями. Выполнить composer ci:check, npm run build, Playwright на 390 и 1280 px. Обновить документацию.
+
+Согласован вариант A. Перенос разрешён только для Draft между активными компаниями владельца. В Published и Closed разрешено менять остальные поля. Подмена компании отклоняет весь запрос, чтобы сохранить контекст откликов и жалоб. Поведение pending-жалоб при удалении владельцем пока оставить прежним.
