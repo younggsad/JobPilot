@@ -1,12 +1,8 @@
 <?php
 
-use App\Models\JobApplication;
+use App\Actions\Notification\OpenNotification;
 use App\Models\User;
-use App\Notifications\JobApplicationStatusChanged;
-use App\Notifications\JobApplicationSubmitted;
-use App\Notifications\JobRemovedByModerator;
-use App\Notifications\JobReportReviewed;
-use App\Notifications\SupportTicketUpdated;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -47,8 +43,9 @@ new class extends Component
      */
     public function markAsRead(string $notificationId): void
     {
-        $notification = $this->currentUser()
-            ->notifications()
+        $user = $this->currentUser();
+        abort_unless(Str::isUuid($notificationId), 404);
+        $notification = $user->notifications()
             ->whereKey($notificationId)
             ->firstOrFail();
 
@@ -60,72 +57,20 @@ new class extends Component
     /**
      * Open the record linked to a notification.
      */
-    public function openNotification(string $notificationId): void
+    public function openNotification(string $notificationId, OpenNotification $open): void
     {
-        $notification = $this->currentUser()
-            ->notifications()
-            ->whereKey($notificationId)
-            ->firstOrFail();
-
-        if ($notification->type === SupportTicketUpdated::class) {
-            $ticketId = $notification->data['ticket_id'] ?? null;
-            abort_if($ticketId === null, 404);
-            $route = $this->currentUser()->isAdmin() ? 'admin.support.show' : 'support.show';
-            $ticket = \App\Models\SupportTicket::query()->findOrFail($ticketId);
-            abort_unless($this->currentUser()->isAdmin() || $ticket->user_id === $this->currentUser()->id, 403);
-            $notification->markAsRead();
-            unset($this->notifications, $this->unreadCount);
-            $this->redirectRoute($route, ['ticket' => $ticket], navigate: true);
-
-            return;
-        }
-
-        if (in_array($notification->type, [JobReportReviewed::class, JobRemovedByModerator::class], true)) {
-            $notification->markAsRead();
-            unset($this->notifications, $this->unreadCount);
-
-            return;
-        }
-
-        $applicationId = $notification->data['application_id'] ?? null;
-
-        abort_if($applicationId === null, 404);
-
-        if ($notification->type === JobApplicationSubmitted::class) {
-            $application = JobApplication::query()
-                ->incomingFor($this->currentUser())
-                ->find($applicationId);
-            $route = 'incoming-applications.show';
-        } elseif ($notification->type === JobApplicationStatusChanged::class) {
-            $application = $this->currentUser()
-                ->jobApplications()
-                ->visible()
-                ->find($applicationId);
-            $route = 'applications.show';
-        } else {
-            $application = $this->currentUser()
-                ->employerApplications()
-                ->findOrFail($applicationId);
-            $route = 'employer-applications.show';
-        }
-
-        if ($application === null) {
-            // A visible application outside the recipient's scope still requires a 404.
-            abort_if(JobApplication::query()->visible()->whereKey($applicationId)->exists(), 404);
+        $result = $open->execute($this->currentUser(), $notificationId);
+        if (! $result['available']) {
             $this->modal('application-unavailable')->show();
 
             return;
         }
 
-        $notification->markAsRead();
-
         unset($this->notifications, $this->unreadCount);
 
-        $this->redirectRoute(
-            $route,
-            ['application' => $application],
-            navigate: true
-        );
+        if ($result['url'] !== null) {
+            $this->redirect($result['url'], navigate: true);
+        }
     }
 
     /**
@@ -259,8 +204,8 @@ new class extends Component
         </flux:dropdown>
 
         <flux:modal name="application-unavailable">
-            <flux:heading>Application unavailable</flux:heading>
-            <flux:text>You can’t open this application right now.</flux:text>
+            <flux:heading>Record unavailable</flux:heading>
+            <flux:text>You can’t open this record right now.</flux:text>
         </flux:modal>
 
         <x-modals.confirm-delete
