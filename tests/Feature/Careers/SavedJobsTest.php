@@ -5,8 +5,12 @@ namespace Tests\Feature\Careers;
 use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\User;
+use App\Services\SavedJob\RemoveSavedJobService;
+use App\Services\SavedJob\SaveJobService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SavedJobsTest extends TestCase
@@ -50,7 +54,7 @@ class SavedJobsTest extends TestCase
         $this->assertDatabaseCount('saved_jobs', 0);
     }
 
-    public function test_catalog_button_toggles_a_saved_job_without_leaving_the_catalog(): void
+    public function test_catalog_replays_the_same_command_without_reversing_it(): void
     {
         $job = $this->createJob();
         $employee = User::factory()->employee()->create();
@@ -64,12 +68,17 @@ class SavedJobsTest extends TestCase
 
         Livewire::actingAs($employee)
             ->test('pages::careers.index')
-            ->call('toggleSavedJob', $job->id)
+            ->assertSee('wire:click="saveJob('.$job->id.')"', false)
+            ->call('saveJob', $job->id)
+            ->assertSee('wire:click="removeSavedJob('.$job->id.')"', false)
             ->assertNoRedirect()
             ->assertSee('aria-pressed="true"', false)
             ->assertSee('aria-label="Save job"', false)
             ->assertDontSee('title="Remove from saved jobs"', false)
-            ->call('toggleSavedJob', $job->id)
+            ->call('saveJob', $job->id)
+            ->assertSee('aria-pressed="true"', false)
+            ->call('removeSavedJob', $job->id)
+            ->call('removeSavedJob', $job->id)
             ->assertSee('aria-pressed="false"', false);
 
         $this->assertDatabaseCount('saved_jobs', 0);
@@ -84,7 +93,7 @@ class SavedJobsTest extends TestCase
             ->call('saveJob')
             ->assertForbidden();
         Livewire::test('pages::careers.index')
-            ->call('toggleSavedJob', $job->id)
+            ->call('saveJob', $job->id)
             ->assertForbidden();
         Livewire::test('pages::saved-jobs.index')->assertForbidden();
 
@@ -96,7 +105,7 @@ class SavedJobsTest extends TestCase
 
             Livewire::actingAs($user)
                 ->test('pages::careers.index')
-                ->call('toggleSavedJob', $job->id)
+                ->call('saveJob', $job->id)
                 ->assertForbidden();
 
             Livewire::actingAs($user)
@@ -153,6 +162,71 @@ class SavedJobsTest extends TestCase
             ->assertDontSee(route('careers.show', $job));
 
         $this->get(route('careers.show', $job))->assertNotFound();
+
+        Livewire::actingAs($employee)->test('pages::saved-jobs.index')
+            ->call('remove', $job->id)
+            ->call('remove', $job->id)
+            ->assertSee('No saved jobs yet');
+        $this->assertDatabaseCount('saved_jobs', 0);
+    }
+
+    public function test_repeated_removal_from_details_keeps_other_employees_bookmarks(): void
+    {
+        $job = $this->createJob();
+        $employee = User::factory()->employee()->create();
+        $other = User::factory()->employee()->create();
+        $other->savedJobs()->attach($job);
+        $employee->savedJobs()->attach($job);
+
+        Livewire::actingAs($employee)->test('pages::careers.show', ['job' => $job])
+            ->call('removeSavedJob')
+            ->call('removeSavedJob')
+            ->assertSee('aria-pressed="false"', false);
+
+        $this->assertDatabaseCount('saved_jobs', 1);
+        $this->assertDatabaseHas('saved_jobs', ['user_id' => $other->id, 'job_id' => $job->id]);
+    }
+
+    public static function commands(): array
+    {
+        return [[SaveJobService::class], [RemoveSavedJobService::class]];
+    }
+
+    #[DataProvider('commands')]
+    public function test_services_recheck_employee_access_without_a_session(string $service): void
+    {
+        $job = $this->createJob();
+        $employee = User::factory()->employee()->create();
+        $removing = $service === RemoveSavedJobService::class;
+        if ($removing) {
+            $employee->savedJobs()->attach($job);
+        }
+        User::query()->whereKey($employee)->update(['blocked_at' => now()]);
+
+        try {
+            app($service)->execute($employee, $job->id);
+            $this->fail('A blocked employee cannot change saved jobs.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('saved_jobs', $removing ? 1 : 0);
+        }
+    }
+
+    public static function hiddenJobs(): array
+    {
+        return ['blocked company' => [false], 'blocked employer' => [true]];
+    }
+
+    #[DataProvider('hiddenJobs')]
+    public function test_a_hidden_job_cannot_be_saved_after_the_catalog_was_loaded(bool $blockEmployer): void
+    {
+        $job = $this->createJob();
+        $employee = User::factory()->employee()->create();
+        $catalog = Livewire::actingAs($employee)->test('pages::careers.index');
+        $blocked = $blockEmployer ? $job->company->user : $job->company;
+        $blocked->forceFill(['blocked_at' => now()])->save();
+
+        $catalog->call('saveJob', $job->id)->assertForbidden();
+        $this->assertDatabaseCount('saved_jobs', 0);
     }
 
     public function test_job_closed_after_catalog_load_cannot_be_saved(): void
@@ -163,7 +237,7 @@ class SavedJobsTest extends TestCase
 
         $job->update(['status' => JobStatus::Closed]);
 
-        $catalog->call('toggleSavedJob', $job->id)->assertForbidden();
+        $catalog->call('saveJob', $job->id)->assertForbidden();
         $this->assertDatabaseCount('saved_jobs', 0);
     }
 

@@ -5,8 +5,9 @@ use App\Enums\EmploymentType;
 use App\Enums\WorkplaceType;
 use App\Models\Job;
 use App\Repositories\Interfaces\JobRepositoryInterface;
+use App\Services\SavedJob\RemoveSavedJobService;
+use App\Services\SavedJob\SaveJobService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -94,26 +95,19 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
             ->all();
     }
 
-    public function toggleSavedJob(int $jobId): void
+    public function saveJob(int $jobId, SaveJobService $service): void
     {
-        $user = auth()->user();
-        abort_unless($user?->isEmployee() && $user->hasVerifiedEmail(), 403);
+        $this->authorize('manageSavedJobs', Job::class);
 
-        $job = Job::query()->findOrFail($jobId);
+        $service->execute(auth()->user(), $jobId);
+        unset($this->savedJobIds);
+    }
 
-        if ($user->savedJobs()->where('job_listings.id', $job->id)->exists()) {
-            $user->savedJobs()->detach($job->id);
-        } else {
-            $this->authorize('save', $job);
+    public function removeSavedJob(int $jobId, RemoveSavedJobService $service): void
+    {
+        $this->authorize('manageSavedJobs', Job::class);
 
-            DB::table('saved_jobs')->insertOrIgnore([
-                'user_id' => $user->id,
-                'job_id' => $job->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
+        $service->execute(auth()->user(), $jobId);
         unset($this->savedJobIds);
     }
 }; ?>
@@ -175,9 +169,10 @@ new #[Layout('layouts.guest'), Title('Careers')] class extends Component
                 <x-ui.job-card :job="$job" :href="route('careers.show', $job)" wire:key="job-{{ $job->id }}">
                     @if (auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail())
                         <x-slot:saveButton>
+                            @php($saved = in_array($job->id, $this->savedJobIds, true))
                             <x-ui.save-job-button
-                                :saved="in_array($job->id, $this->savedJobIds, true)"
-                                wire:click="toggleSavedJob({{ $job->id }})"
+                                :saved="$saved"
+                                wire:click="{{ $saved ? 'removeSavedJob' : 'saveJob' }}({{ $job->id }})"
                             />
                         </x-slot:saveButton>
                     @endif

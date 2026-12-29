@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\JobStatus;
+use App\Models\Job;
+use App\Services\SavedJob\RemoveSavedJobService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -14,7 +16,7 @@ new #[Layout('layouts.app'), Title('Saved Jobs')] class extends Component
 
     public function mount(): void
     {
-        abort_unless(auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail(), 403);
+        $this->authorize('manageSavedJobs', Job::class);
     }
 
     #[Computed]
@@ -28,11 +30,11 @@ new #[Layout('layouts.app'), Title('Saved Jobs')] class extends Component
             ->paginate(10);
     }
 
-    public function remove(int $jobId): void
+    public function remove(int $jobId, RemoveSavedJobService $service): void
     {
-        abort_unless(auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail(), 403);
+        $this->authorize('manageSavedJobs', Job::class);
 
-        auth()->user()->savedJobs()->detach($jobId);
+        $service->execute(auth()->user(), $jobId);
         unset($this->jobs);
     }
 }; ?>
