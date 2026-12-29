@@ -4,6 +4,7 @@ namespace App\Services\Resume;
 
 use App\Jobs\DeleteReplacedResumeJob;
 use App\Models\User;
+use App\Services\CandidateProfile\CandidateProfile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -42,13 +43,8 @@ class ReplaceResumeService
     /** @param array<string, string|null> $profile */
     private function changePath(User $user, ?string $path, array $profile): void
     {
-        $candidate = User::query()->lockForUpdate()->findOrFail($user->id);
-        abort_unless($candidate->isEmployee() && ! $candidate->blocked_at, 403);
-
+        $candidate = CandidateProfile::lockAndFill($user, $profile);
         $oldPath = $candidate->resume_path;
-        $candidate->forceFill(array_intersect_key($profile, array_flip([
-            'name', 'city', 'contact_details', 'experience_summary', 'skills', 'resume_text',
-        ])));
         $candidate->resume_path = $path;
 
         if (! $candidate->save()) {
