@@ -5,7 +5,11 @@ namespace Tests\Feature;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Notifications\SupportTicketUpdated;
+use App\Services\Support\CreateSupportTicket;
+use App\Services\Support\ReplyToSupportTicket;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -48,5 +52,85 @@ class SupportTest extends TestCase
         Livewire::actingAs($admin)->test('pages::admin.support.show', ['ticket' => $ticket])
             ->set('reply', 'Second answer')
             ->call('answer')->assertHasErrors(['reply']);
+    }
+
+    public function test_only_admins_receive_requests_and_only_the_author_receives_the_first_reply(): void
+    {
+        Notification::fake();
+        $admins = User::factory()->admin()->count(2)->create();
+        $owner = User::factory()->employer()->create();
+        User::factory()->employee()->create();
+
+        $ticket = app(CreateSupportTicket::class)->execute($owner, 'Company question', 'Please help with my company.');
+        foreach ($admins as $admin) {
+            Notification::assertSentTo($admin, SupportTicketUpdated::class,
+                fn (SupportTicketUpdated $notice) => $notice->ticketId === $ticket->id
+                    && $notice->subject === $ticket->subject && ! $notice->answered && $notice->afterCommit);
+        }
+        Notification::assertCount(2);
+
+        $secondTab = Livewire::actingAs($admins[1])->test('pages::admin.support.show', ['ticket' => $ticket])
+            ->set('reply', 'Late reply');
+        app(ReplyToSupportTicket::class)->execute($admins[0], $ticket, 'First reply');
+        $secondTab->call('answer')->assertHasErrors(['reply']);
+
+        $this->assertSame('First reply', $ticket->refresh()->reply);
+        $this->assertSame($admins[0]->id, $ticket->replied_by);
+        $this->assertNotNull($ticket->replied_at);
+        Notification::assertSentTo($owner, SupportTicketUpdated::class,
+            fn (SupportTicketUpdated $notice) => $notice->ticketId === $ticket->id && $notice->answered && $notice->afterCommit);
+        Notification::assertCount(3);
+    }
+
+    public function test_services_recheck_access_for_stale_actors(): void
+    {
+        Notification::fake();
+        $owner = User::factory()->employee()->create();
+        $admin = User::factory()->admin()->create();
+        $create = app(CreateSupportTicket::class);
+        $ticket = $create->execute($owner, 'Account question', 'Please help with my account.');
+        $owner->fresh()->forceFill(['blocked_at' => now()])->save();
+        $admin->fresh()->forceFill(['email_verified_at' => null])->save();
+
+        foreach ([$owner, User::factory()->admin()->create(), User::factory()->employer()->unverified()->create()] as $actor) {
+            try {
+                $create->execute($actor, 'Invalid request', 'This should be forbidden.');
+                $this->fail('Forbidden request accepted.');
+            } catch (AuthorizationException) {
+                $this->assertDatabaseCount('support_tickets', 1);
+            }
+        }
+
+        foreach ([$admin, User::factory()->employer()->create()] as $actor) {
+            try {
+                app(ReplyToSupportTicket::class)->execute($actor, $ticket, 'Invalid reply');
+                $this->fail('Forbidden reply accepted.');
+            } catch (AuthorizationException) {
+                $this->assertNull($ticket->refresh()->replied_at);
+            }
+        }
+        Notification::assertCount(1);
+    }
+
+    public function test_support_notifications_wait_for_commit_and_are_discarded_on_rollback(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $owner = User::factory()->employee()->create();
+        DB::beginTransaction();
+        try {
+            $ticket = app(CreateSupportTicket::class)->execute($owner, 'Account question', 'Please help with my account.');
+            app(ReplyToSupportTicket::class)->execute($admin, $ticket, 'First reply');
+            $this->assertDatabaseCount('notifications', 0);
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertDatabaseCount('support_tickets', 0);
+        $this->assertDatabaseCount('notifications', 0);
+        $ticket = app(CreateSupportTicket::class)->execute($owner, 'Account question', 'Please help with my account.');
+        $this->assertSame(1, $admin->notifications()->count());
+        app(ReplyToSupportTicket::class)->execute($admin, $ticket, 'Committed reply');
+        $this->assertSame(1, $owner->notifications()->count());
+        $this->assertDatabaseCount('notifications', 2);
     }
 }
