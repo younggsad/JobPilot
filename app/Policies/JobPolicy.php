@@ -28,7 +28,10 @@ class JobPolicy
 
     public function update(User $user, Job $job): bool
     {
-        return $this->ownsJob($user, $job);
+        return $user->isEmployer()
+            && $user->hasVerifiedEmail()
+            && $user->blocked_at === null
+            && $this->ownsJob($user, $job);
     }
 
     public function publish(User $user, Job $job): bool

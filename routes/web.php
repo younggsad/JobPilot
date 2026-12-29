@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Web\Jobs\CreateJobController;
+use App\Http\Controllers\Web\Jobs\JobController;
 use App\Http\Controllers\Web\Resumes\DownloadResumeController;
 use Illuminate\Support\Facades\Route;
 
@@ -60,10 +60,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('companies/{company}/edit', 'pages::companies.edit')->name('companies.edit');
 
         Route::livewire('jobs', 'pages::jobs.index')->name('jobs.index');
-        Route::get('jobs/create', [CreateJobController::class, 'create'])->name('jobs.create');
-        Route::post('jobs', [CreateJobController::class, 'store'])->name('jobs.store');
+        Route::resource('jobs', JobController::class)->only(['create', 'store', 'edit', 'update']);
         Route::livewire('jobs/{job}', 'pages::jobs.show')->name('jobs.show');
-        Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')->name('jobs.edit');
 
         Route::livewire(
             'incoming-applications',
