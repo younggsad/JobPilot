@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
@@ -21,15 +20,12 @@ class JobApplicationPolicy
 
     public function create(User $user, Job $job): bool
     {
-        return $user->isEmployee() && $user->hasVerifiedEmail() && $user->blocked_at === null && $job->status === JobStatus::Published
-            && Job::query()->available()->whereKey($job)->exists();
+        return $user->isActiveEmployee() && $job->isPublishedAndAvailable();
     }
 
     public function updateStatus(User $user, JobApplication $jobApplication): bool
     {
-        return $user->isEmployer()
-            && $user->hasVerifiedEmail()
-            && $user->blocked_at === null
+        return $user->isActiveEmployer()
             && JobApplication::query()->incomingFor($user)->whereKey($jobApplication)->exists();
     }
 }

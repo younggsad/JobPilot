@@ -47,6 +47,11 @@ class Job extends Model
             ->whereHas('user', fn (Builder $owner) => $owner->whereNull('blocked_at')));
     }
 
+    public function isPublishedAndAvailable(): bool
+    {
+        return self::query()->available()->whereKey($this)->where('status', JobStatus::Published)->exists();
+    }
+
     protected $table = 'job_listings';
 
     protected function casts(): array

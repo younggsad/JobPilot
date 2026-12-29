@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\EmployerApplicationStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -39,7 +40,7 @@ class EmployerApplicationReceived extends Notification implements ShouldQueue
             'application_id' => $this->applicationId,
             'company_name' => $this->companyName,
             'message' => 'Your employer application has been received.',
-            'status' => 'pending',
+            'status' => EmployerApplicationStatus::Pending->value,
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\JobReport;
 
+use App\Enums\JobReportStatus;
 use App\Events\JobListingRemovedByModerator;
 use App\Models\Job;
 use App\Models\JobReport;
@@ -12,26 +13,32 @@ use Illuminate\Validation\ValidationException;
 
 class ReviewJobReport
 {
-    public function execute(User $admin, JobReport $report, bool $removeJob, string $reason): void
+    public function execute(User $admin, JobReport $report, JobReportStatus $decision, string $reason): void
     {
-        abort_unless($admin->isAdmin(), 403);
+        DB::transaction(function () use ($admin, $report, $decision, $reason): void {
+            $admin = User::query()->sharedLock()->findOrFail($admin->id);
+            abort_unless($admin->isActiveAdmin(), 403);
+            if (! in_array($decision, [JobReportStatus::Rejected, JobReportStatus::Removed], true)) {
+                throw ValidationException::withMessages(['review_reason' => 'Invalid review decision.']);
+            }
 
-        DB::transaction(function () use ($admin, $report, $removeJob, $reason): void {
             $job = $report->job_id ? Job::query()->lockForUpdate()->find($report->job_id) : null;
             $currentReport = JobReport::query()->lockForUpdate()->findOrFail($report->id);
 
-            if ($currentReport->status !== 'pending') {
+            if ($currentReport->status !== JobReportStatus::Pending) {
                 throw ValidationException::withMessages(['review_reason' => 'This report has already been reviewed.']);
             }
 
-            if (! $removeJob) {
-                $currentReport->update([
-                    'status' => 'rejected',
-                    'review_reason' => $reason,
-                    'reviewed_by' => $admin->id,
-                    'reviewed_at' => now(),
-                ]);
-                $currentReport->user->notify(new JobReportReviewed($currentReport->job_title, 'rejected', $reason));
+            $review = [
+                'status' => $decision,
+                'review_reason' => $reason,
+                'reviewed_by' => $admin->id,
+                'reviewed_at' => now(),
+            ];
+
+            if ($decision === JobReportStatus::Rejected) {
+                $currentReport->update($review);
+                $currentReport->user->notify(new JobReportReviewed($currentReport->job_title, $decision->value, $reason));
 
                 return;
             }
@@ -41,18 +48,13 @@ class ReviewJobReport
 
             $pendingReports = JobReport::query()
                 ->where('job_id', $job->id)
-                ->where('status', 'pending')
+                ->where('status', JobReportStatus::Pending)
                 ->lockForUpdate()
                 ->get();
 
             $reports = [];
             foreach ($pendingReports as $pendingReport) {
-                $pendingReport->update([
-                    'status' => 'removed',
-                    'review_reason' => $reason,
-                    'reviewed_by' => $admin->id,
-                    'reviewed_at' => now(),
-                ]);
+                $pendingReport->update($review);
                 $reports[] = [
                     'reportId' => $pendingReport->id,
                     'userId' => $pendingReport->user_id,

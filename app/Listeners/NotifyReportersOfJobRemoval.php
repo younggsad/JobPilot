@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Enums\JobReportStatus;
 use App\Events\JobListingRemovedByModerator;
 use App\Models\User;
 use App\Notifications\JobReportReviewed;
@@ -18,7 +19,7 @@ class NotifyReportersOfJobRemoval
         foreach ($event->reports as $report) {
             $reporter = $reporters->get($report['userId']);
 
-            $reporter?->notifyNow(new JobReportReviewed($report['jobTitle'], 'removed', $event->reason), ['database']);
+            $reporter?->notifyNow(new JobReportReviewed($report['jobTitle'], JobReportStatus::Removed->value, $event->reason), ['database']);
         }
     }
 }

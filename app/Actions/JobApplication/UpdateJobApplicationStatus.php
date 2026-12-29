@@ -6,6 +6,7 @@ use App\Enums\JobApplicationStatus;
 use App\Models\JobApplication;
 use App\Models\User;
 use App\Notifications\JobApplicationStatusChanged;
+use App\Services\Job\JobAvailabilityLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class UpdateJobApplicationStatus
 {
-    public function __construct(private readonly JobApplicationLock $lock) {}
+    public function __construct(private readonly JobAvailabilityLock $lock) {}
 
     public function execute(
         User $employer,

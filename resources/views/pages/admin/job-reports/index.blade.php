@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\JobReportStatus;
 use App\Models\JobReport;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -17,7 +18,7 @@ new #[Layout('layouts.app'), Title('Job Reports')] class extends Component
     {
         return JobReport::query()
             ->with('user:id,name')
-            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', ['pending'])
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [JobReportStatus::Pending->value])
             ->latest()
             ->paginate(20);
     }
@@ -38,8 +39,8 @@ new #[Layout('layouts.app'), Title('Job Reports')] class extends Component
                     <flux:text>Reported by {{ $report->user->name }}</flux:text>
                     <flux:text class="text-sm">{{ $report->created_at->format('M d, Y') }}</flux:text>
                 </div>
-                <flux:badge :color="$report->status === 'pending' ? 'amber' : ($report->status === 'removed' ? 'red' : 'zinc')">
-                    {{ ucfirst($report->status) }}
+                <flux:badge :color="$report->status === \App\Enums\JobReportStatus::Pending ? 'amber' : ($report->status === \App\Enums\JobReportStatus::Removed ? 'red' : 'zinc')">
+                    {{ ucfirst($report->status->value) }}
                 </flux:badge>
             </a>
         @empty

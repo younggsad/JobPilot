@@ -6,6 +6,7 @@ use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\User;
 use App\Notifications\JobApplicationSubmitted;
+use App\Services\Job\JobAvailabilityLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class SubmitJobApplication
 {
-    public function __construct(private readonly JobApplicationLock $lock) {}
+    public function __construct(private readonly JobAvailabilityLock $lock) {}
 
     public function execute(User $user, Job $job, string $coverLetter): JobApplication
     {

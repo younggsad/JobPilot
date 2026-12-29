@@ -9,8 +9,7 @@ final class SupportTicketPolicy
 {
     public function create(User $actor): bool
     {
-        return ($actor->isEmployee() || $actor->isEmployer())
-            && $actor->hasVerifiedEmail() && $actor->blocked_at === null;
+        return $actor->isActiveEmployee() || $actor->isActiveEmployer();
     }
 
     public function reply(User $actor, SupportTicket $ticket): bool

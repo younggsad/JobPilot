@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\JobReport\ReviewJobReport;
+use App\Enums\JobReportStatus;
 use App\Models\JobReport;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -21,15 +22,18 @@ new #[Layout('layouts.app'), Title('Review Job Report')] class extends Component
 
     public function reject(ReviewJobReport $action): void
     {
-        $reason = $this->validate(['review_reason' => ['required', 'string', 'max:2000']])['review_reason'];
-        $action->execute(auth()->user(), $this->report, false, $reason);
-        $this->redirectRoute('admin.job-reports.index', navigate: true);
+        $this->review($action, JobReportStatus::Rejected);
     }
 
     public function removeJob(ReviewJobReport $action): void
     {
+        $this->review($action, JobReportStatus::Removed);
+    }
+
+    private function review(ReviewJobReport $action, JobReportStatus $decision): void
+    {
         $reason = $this->validate(['review_reason' => ['required', 'string', 'max:2000']])['review_reason'];
-        $action->execute(auth()->user(), $this->report, true, $reason);
+        $action->execute(auth()->user(), $this->report, $decision, $reason);
         $this->redirectRoute('admin.job-reports.index', navigate: true);
     }
 }; ?>
@@ -39,7 +43,7 @@ new #[Layout('layouts.app'), Title('Review Job Report')] class extends Component
     <x-ui.page-heading :title="$report->job_title" description="Candidate report" />
     <x-ui.panel class="space-y-4">
         <flux:text>Reported by {{ $report->user->name }} on {{ $report->created_at->format('M d, Y') }}</flux:text>
-        <flux:text>Status: {{ ucfirst($report->status) }}</flux:text>
+        <flux:text>Status: {{ ucfirst($report->status->value) }}</flux:text>
         <div>
             <flux:heading size="sm">Candidate's reason</flux:heading>
             <flux:text class="mt-2 whitespace-pre-wrap">{{ $report->reason }}</flux:text>
@@ -55,7 +59,7 @@ new #[Layout('layouts.app'), Title('Review Job Report')] class extends Component
         @endif
     </x-ui.panel>
 
-    @if ($report->status === 'pending')
+    @if ($report->status === \App\Enums\JobReportStatus::Pending)
         <x-ui.panel class="space-y-4">
             <flux:heading size="lg">Review report</flux:heading>
             <flux:textarea wire:model="review_reason" label="Decision reason" rows="4" maxlength="2000" required />

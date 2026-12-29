@@ -15,7 +15,7 @@ class CompanyPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->isEmployer() && $user->hasVerifiedEmail() && $user->blocked_at === null;
+        return $user->isActiveEmployer();
     }
 
     public function create(User $user): bool
