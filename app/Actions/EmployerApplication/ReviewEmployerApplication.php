@@ -15,45 +15,46 @@ use Illuminate\Validation\ValidationException;
 class ReviewEmployerApplication
 {
     public function execute(
+        User $actor,
         EmployerApplication $application,
         EmployerApplicationStatus $status,
         ?string $rejectionReason = null,
     ): EmployerApplication {
-        if (! auth()->user()?->isAdmin()) {
-            throw new AuthorizationException(
-                'Only administrators can review employer applications.'
-            );
-        }
-
-        if (! in_array($status, [EmployerApplicationStatus::Approved, EmployerApplicationStatus::Rejected], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'This review result is not allowed.',
-            ]);
-        }
-
-        if (
-            $status === EmployerApplicationStatus::Rejected
-            && blank($rejectionReason)
-        ) {
-            throw ValidationException::withMessages([
-                'rejection_reason' => 'A rejection reason is required.',
-            ]);
-        }
-
         return DB::transaction(function () use (
+            $actor,
             $application,
             $status,
             $rejectionReason,
         ): EmployerApplication {
             $ownerId = EmployerApplication::query()->findOrFail($application->id)->user_id;
-            $user = User::query()->lockForUpdate()->findOrFail($ownerId);
+            $users = User::query()->whereKey([$actor->id, $ownerId])->orderBy('id')->lockForUpdate()->get();
+            if (! $users->findOrFail($actor->id)->isActiveAdmin()) {
+                throw new AuthorizationException('Only administrators can review employer applications.');
+            }
+
+            if (! in_array($status, [EmployerApplicationStatus::Approved, EmployerApplicationStatus::Rejected], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'This review result is not allowed.',
+                ]);
+            }
+
+            if (
+                $status === EmployerApplicationStatus::Rejected
+                && blank($rejectionReason)
+            ) {
+                throw ValidationException::withMessages([
+                    'rejection_reason' => 'A rejection reason is required.',
+                ]);
+            }
+
+            $user = $users->findOrFail($ownerId);
             $application = EmployerApplication::query()
                 ->lockForUpdate()
                 ->findOrFail($application->id);
 
-            if ($user->isEmployer()) {
+            if ($application->user_id !== $user->id || ! $user->isEmployee()) {
                 throw ValidationException::withMessages([
-                    'application' => 'This user already has employer access.',
+                    'application' => 'Only an employee can apply for employer access.',
                 ]);
             }
 

@@ -17,18 +17,9 @@ class ReviewEmployerApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function signInAsAdmin(): User
-    {
-        $admin = User::factory()->admin()->create();
-
-        $this->actingAs($admin);
-
-        return $admin;
-    }
-
     public function test_it_approves_an_employer_application(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
 
         Notification::fake();
 
@@ -40,6 +31,7 @@ class ReviewEmployerApplicationTest extends TestCase
         ]);
 
         $reviewedApplication = app(ReviewEmployerApplication::class)->execute(
+            $admin,
             $application,
             EmployerApplicationStatus::Approved,
         );
@@ -74,7 +66,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_rejects_an_employer_application_with_a_reason(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
 
         Notification::fake();
 
@@ -86,6 +78,7 @@ class ReviewEmployerApplicationTest extends TestCase
         ]);
 
         $reviewedApplication = app(ReviewEmployerApplication::class)->execute(
+            $admin,
             $application,
             EmployerApplicationStatus::Rejected,
             'Company information could not be verified.',
@@ -119,7 +112,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_does_not_reject_an_application_without_a_reason(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
 
         $user = User::factory()->employee()->create();
 
@@ -131,6 +124,7 @@ class ReviewEmployerApplicationTest extends TestCase
         $this->expectException(ValidationException::class);
 
         app(ReviewEmployerApplication::class)->execute(
+            $admin,
             $application,
             EmployerApplicationStatus::Rejected,
         );
@@ -138,7 +132,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_does_not_allow_reviewing_an_application_twice(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
 
         Notification::fake();
 
@@ -151,10 +145,11 @@ class ReviewEmployerApplicationTest extends TestCase
 
         $action = app(ReviewEmployerApplication::class);
 
-        $action->execute($application, EmployerApplicationStatus::Approved);
+        $action->execute($admin, $application, EmployerApplicationStatus::Approved);
 
         try {
             $action->execute(
+                $admin,
                 $application,
                 EmployerApplicationStatus::Rejected,
                 'Rejected.',
@@ -174,7 +169,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_does_not_allow_pending_as_a_review_result(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
 
         $user = User::factory()->employee()->create();
 
@@ -186,6 +181,7 @@ class ReviewEmployerApplicationTest extends TestCase
         $this->expectException(ValidationException::class);
 
         app(ReviewEmployerApplication::class)->execute(
+            $admin,
             $application,
             EmployerApplicationStatus::Pending,
         );
@@ -193,7 +189,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_does_not_allow_cancelled_as_a_review_result(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
         Notification::fake();
         $user = User::factory()->employee()->create();
         $application = $user->employerApplications()->create([
@@ -202,7 +198,7 @@ class ReviewEmployerApplicationTest extends TestCase
         ]);
 
         try {
-            app(ReviewEmployerApplication::class)->execute($application, EmployerApplicationStatus::Cancelled);
+            app(ReviewEmployerApplication::class)->execute($admin, $application, EmployerApplicationStatus::Cancelled);
             $this->fail('Cancellation was accepted as an administrative decision.');
         } catch (ValidationException) {
             $this->assertSame(EmployerApplicationStatus::Pending, $application->fresh()->status);
@@ -212,7 +208,7 @@ class ReviewEmployerApplicationTest extends TestCase
 
     public function test_it_does_not_review_a_pending_application_after_user_becomes_employer(): void
     {
-        $this->signInAsAdmin();
+        $admin = User::factory()->admin()->create();
         Notification::fake();
         $user = User::factory()->employee()->create();
         $application = $user->employerApplications()->create([
@@ -223,7 +219,7 @@ class ReviewEmployerApplicationTest extends TestCase
         $user->save();
 
         try {
-            app(ReviewEmployerApplication::class)->execute($application, EmployerApplicationStatus::Approved);
+            app(ReviewEmployerApplication::class)->execute($admin, $application, EmployerApplicationStatus::Approved);
             $this->fail('A stale pending application was approved.');
         } catch (ValidationException) {
             $this->assertSame(EmployerApplicationStatus::Pending, $application->fresh()->status);
@@ -235,7 +231,7 @@ class ReviewEmployerApplicationTest extends TestCase
     {
         $employee = User::factory()->employee()->create();
 
-        $this->actingAs($employee);
+        $this->actingAs(User::factory()->admin()->create());
 
         $application = $employee->employerApplications()->create([
             'company_name' => 'Acme Inc.',
@@ -245,6 +241,7 @@ class ReviewEmployerApplicationTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         app(ReviewEmployerApplication::class)->execute(
+            $employee,
             $application,
             EmployerApplicationStatus::Approved,
         );
@@ -254,7 +251,7 @@ class ReviewEmployerApplicationTest extends TestCase
     {
         $employer = User::factory()->employer()->create();
 
-        $this->actingAs($employer);
+        $this->actingAs(User::factory()->admin()->create());
 
         $application = $employer->employerApplications()->create([
             'company_name' => 'Acme Inc.',
@@ -264,8 +261,54 @@ class ReviewEmployerApplicationTest extends TestCase
         $this->expectException(AuthorizationException::class);
 
         app(ReviewEmployerApplication::class)->execute(
+            $employer,
             $application,
             EmployerApplicationStatus::Approved,
         );
+    }
+
+    public function test_review_rechecks_admin_rights_and_ignores_the_session(): void
+    {
+        Notification::fake();
+        $this->actingAs(User::factory()->admin()->create());
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme', 'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        foreach ([['role' => UserRole::Employee], ['blocked_at' => now()], ['email_verified_at' => null]] as $changes) {
+            $actor = User::factory()->admin()->create();
+            $actor->fresh()->forceFill($changes)->save();
+            try {
+                app(ReviewEmployerApplication::class)->execute($actor, $application, EmployerApplicationStatus::Approved);
+                $this->fail('Stale admin rights were accepted.');
+            } catch (AuthorizationException) {
+                $this->assertSame(EmployerApplicationStatus::Pending, $application->refresh()->status);
+                $this->assertNull($application->reviewed_at);
+                $this->assertTrue($user->refresh()->isEmployee());
+            }
+        }
+        Notification::assertNothingSent();
+    }
+
+    public function test_approval_cannot_overwrite_a_new_admin_role(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme', 'status' => EmployerApplicationStatus::Pending,
+        ]);
+        $user->forceFill(['role' => UserRole::Admin])->save();
+
+        try {
+            app(ReviewEmployerApplication::class)->execute($admin, $application, EmployerApplicationStatus::Approved);
+            $this->fail('An admin was converted to an employer.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('application', $exception->errors());
+            $this->assertTrue($user->refresh()->isAdmin());
+            $this->assertSame(EmployerApplicationStatus::Pending, $application->refresh()->status);
+            Notification::assertNothingSent();
+        }
     }
 }

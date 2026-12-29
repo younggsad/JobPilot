@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\EmployerApplication\CreateEmployerApplication;
+use App\Dto\EmployerApplication\EmployerApplicationData;
 use App\Enums\EmployerApplicationStatus;
 use App\Models\EmployerApplication;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -48,7 +49,7 @@ new #[Layout('layouts.app'), Title('Employer Applications')] class extends Compo
     {
         $validated = $this->validate();
 
-        $action->execute(auth()->user(), $validated);
+        $action->execute(auth()->user(), EmployerApplicationData::fromValidated($validated));
 
         $this->reset('company_name', 'company_website', 'description');
 
