@@ -109,6 +109,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->getAttribute('role') === UserRole::Admin;
     }
 
+    public function isActiveAdmin(): bool
+    {
+        return $this->isAdmin() && $this->hasVerifiedEmail() && $this->blocked_at === null;
+    }
+
     public function isEmployer(): bool
     {
         return $this->getAttribute('role') === UserRole::Employer;

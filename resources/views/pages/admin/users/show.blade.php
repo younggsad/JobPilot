@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Services\Admin\SetUserBlockedService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -17,18 +17,9 @@ new #[Layout('layouts.app'), Title('User Details')] class extends Component
         $this->user = $user;
     }
 
-    public function setBlocked(bool $blocked): void
+    public function setBlocked(bool $blocked, SetUserBlockedService $service): void
     {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function () use ($blocked): void {
-            $user = User::query()->lockForUpdate()->findOrFail($this->user->id);
-            abort_if($user->isAdmin(), 403);
-            if (($user->blocked_at !== null) !== $blocked) {
-                $user->forceFill(['blocked_at' => $blocked ? now() : null])->save();
-            }
-            $this->user = $user;
-        });
+        $this->user = $service->execute(auth()->user(), $this->user, $blocked);
     }
 }; ?>
 

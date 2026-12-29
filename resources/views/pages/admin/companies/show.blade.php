@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Company;
-use Illuminate\Support\Facades\DB;
+use App\Services\Admin\SetCompanyBlockedService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -17,17 +17,9 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         $this->company = $company->load('user');
     }
 
-    public function setBlocked(bool $blocked): void
+    public function setBlocked(bool $blocked, SetCompanyBlockedService $service): void
     {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function () use ($blocked): void {
-            $company = Company::query()->lockForUpdate()->findOrFail($this->company->id);
-            if (($company->blocked_at !== null) !== $blocked) {
-                $company->forceFill(['blocked_at' => $blocked ? now() : null])->save();
-            }
-            $this->company = $company->load('user');
-        });
+        $this->company = $service->execute(auth()->user(), $this->company, $blocked)->load('user');
     }
 }; ?>
 
