@@ -93,8 +93,7 @@ new class extends Component
 
         if ($notification->type === JobApplicationSubmitted::class) {
             $application = JobApplication::query()
-                ->whereHas('job.company', fn ($query) => $query->where('user_id', $this->currentUser()->id))
-                ->visible()
+                ->incomingFor($this->currentUser())
                 ->find($applicationId);
             $route = 'incoming-applications.show';
         } elseif ($notification->type === JobApplicationStatusChanged::class) {
