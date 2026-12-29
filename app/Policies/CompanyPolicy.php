@@ -8,6 +8,11 @@ use Illuminate\Auth\Access\Response;
 
 class CompanyPolicy
 {
+    public function setBlocked(User $actor, Company $company): bool
+    {
+        return $actor->isActiveAdmin();
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->isEmployer() && $user->hasVerifiedEmail() && $user->blocked_at === null;
@@ -20,7 +25,7 @@ class CompanyPolicy
 
     public function deleteAsAdmin(User $user, Company $company): bool
     {
-        return $user->isAdmin() && $user->hasVerifiedEmail() && $user->blocked_at === null;
+        return $user->isActiveAdmin();
     }
 
     public function view(User $user, Company $company): Response

@@ -7,6 +7,11 @@ use Illuminate\Auth\Access\Response;
 
 class UserPolicy
 {
+    public function setBlocked(User $actor, User $user): bool
+    {
+        return $actor->isActiveAdmin() && ! $user->isAdmin();
+    }
+
     public function downloadResume(User $viewer, User $candidate): Response
     {
         $ownsResume = $viewer->id === $candidate->id && $viewer->isEmployee();
