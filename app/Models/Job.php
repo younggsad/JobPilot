@@ -27,6 +27,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Job extends Model
 {
+    /**
+     * @param  Builder<Job>  $query
+     * @return Builder<Job>
+     */
+    public function scopeAvailableToEmployer(Builder $query, User $owner): Builder
+    {
+        return $query->available()
+            ->whereHas('company', fn (Builder $company) => $company->where('user_id', $owner->id));
+    }
+
     /** @param Builder<Job> $query
      * @return Builder<Job>
      */
