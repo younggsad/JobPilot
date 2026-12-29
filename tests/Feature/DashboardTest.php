@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\JobApplicationStatus;
+use App\Enums\JobStatus;
 use App\Models\User;
+use App\Queries\DashboardMetricsQuery;
+use App\Queries\EmployerJobsQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -132,5 +135,72 @@ class DashboardTest extends TestCase
 
         $this->actingAs(User::factory()->admin()->create())->get(route('dashboard'))
             ->assertOk()->assertSeeInOrder(['Pending employer requests', '1']);
+    }
+
+    public function test_dashboard_matches_job_and_application_lists_across_statuses(): void
+    {
+        $owner = User::factory()->employer()->create();
+        $candidate = User::factory()->employee()->create();
+        $company = $owner->companies()->create(['name' => 'Acme']);
+        foreach (JobApplicationStatus::cases() as $status) {
+            $job = $company->jobs()->create([
+                'title' => 'Developer', 'description' => 'Build software.',
+                'employment_type' => 'full_time', 'workplace_type' => 'remote',
+                'status' => $status === JobApplicationStatus::Submitted ? JobStatus::Closed : JobStatus::Published,
+            ]);
+            $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello'])
+                ->forceFill(['status' => $status])->save();
+        }
+        $company->jobs()->create([
+            'title' => 'Draft', 'description' => 'Build software.',
+            'employment_type' => 'full_time', 'workplace_type' => 'remote', 'status' => JobStatus::Draft,
+        ]);
+
+        $jobs = app(EmployerJobsQuery::class)->paginate($owner)->getCollection();
+        $incoming = Livewire::actingAs($owner)->test('pages::incoming-applications.index')->get('applications');
+        $own = Livewire::actingAs($candidate)->test('pages::applications.index')->get('applications');
+        $this->assertSame(5, $own->total());
+        $this->assertSame(5, $incoming->total());
+        $this->assertSame(6, $jobs->count());
+
+        $this->assertSame([
+            'Companies' => 1,
+            'Published jobs' => $jobs->where('status', JobStatus::Published)->count(),
+            'New applications' => $incoming->getCollection()->where('status', JobApplicationStatus::Submitted)->count(),
+        ], $this->metricsFor($owner));
+        $this->assertSame(['My applications' => $own->total(), 'In progress' => 2], $this->metricsFor($candidate));
+
+        $owner->forceFill(['blocked_at' => now()])->save();
+        $this->assertSame(0, Livewire::actingAs($candidate)->test('pages::applications.index')->get('applications')->total());
+        $this->assertSame(['My applications' => 0, 'In progress' => 0], $this->metricsFor($candidate));
+    }
+
+    public function test_admin_counts_only_pending_requests_across_pages(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach (User::factory()->employee()->count(11)->create() as $user) {
+            $user->employerApplications()->create(['company_name' => 'Acme', 'status' => EmployerApplicationStatus::Pending]);
+        }
+        foreach ([EmployerApplicationStatus::Rejected, EmployerApplicationStatus::Approved, EmployerApplicationStatus::Cancelled] as $status) {
+            User::factory()->employee()->create()->employerApplications()->create(['company_name' => 'Other', 'status' => $status]);
+        }
+
+        $list = Livewire::actingAs($admin)->test('pages::admin.employer-applications.index')->get('applications');
+        $this->assertSame(14, $list->total());
+        $this->assertSame(10, $list->count());
+        $this->assertSame(['Pending employer requests' => 11], $this->metricsFor($admin));
+    }
+
+    public function test_query_uses_the_supplied_user_without_an_authenticated_session(): void
+    {
+        $candidate = User::factory()->employee()->create();
+        $owner = User::factory()->employer()->create();
+        $owner->companies()->create(['name' => 'Acme']);
+        $query = app(DashboardMetricsQuery::class);
+
+        $this->assertSame(['Companies' => 1, 'Published jobs' => 0, 'New applications' => 0],
+            array_column($query->forUser($owner), 'value', 'label'));
+        $this->assertSame(['My applications' => 0, 'In progress' => 0],
+            array_column($query->forUser($candidate), 'value', 'label'));
     }
 }

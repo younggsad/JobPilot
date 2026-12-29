@@ -1,11 +1,6 @@
 <?php
 
-use App\Enums\EmployerApplicationStatus;
-use App\Enums\JobApplicationStatus;
-use App\Enums\JobStatus;
-use App\Models\EmployerApplication;
-use App\Models\Job;
-use App\Models\JobApplication;
+use App\Queries\DashboardMetricsQuery;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -13,41 +8,18 @@ use Livewire\Component;
 
 new #[Layout('layouts.app'), Title('Dashboard')] class extends Component
 {
-    /** @return array<int, array{label: string, value: int}> */
+    private DashboardMetricsQuery $dashboard;
+
+    public function boot(DashboardMetricsQuery $dashboard): void
+    {
+        $this->dashboard = $dashboard;
+    }
+
+    /** @return list<array{label: string, value: int}> */
     #[Computed]
     public function metrics(): array
     {
-        $user = auth()->user();
-
-        if ($user->isAdmin()) {
-            return [
-                ['label' => 'Pending employer requests', 'value' => EmployerApplication::query()->where('status', EmployerApplicationStatus::Pending)->count()],
-            ];
-        }
-
-        if ($user->isEmployer()) {
-            return [
-                ['label' => 'Companies', 'value' => $user->companies()->count()],
-                ['label' => 'Published jobs', 'value' => Job::query()
-                    ->available()
-                    ->where('status', JobStatus::Published)
-                    ->whereHas('company', fn ($query) => $query->where('user_id', $user->id))
-                    ->count()],
-                ['label' => 'New applications', 'value' => JobApplication::query()
-                    ->visible()
-                    ->where('status', JobApplicationStatus::Submitted)
-                    ->whereHas('job.company', fn ($query) => $query->where('user_id', $user->id))
-                    ->count()],
-            ];
-        }
-
-        return [
-            ['label' => 'My applications', 'value' => $user->jobApplications()->visible()->count()],
-            ['label' => 'In progress', 'value' => $user->jobApplications()->visible()->whereIn('status', [
-                JobApplicationStatus::InReview,
-                JobApplicationStatus::Interview,
-            ])->count()],
-        ];
+        return $this->dashboard->forUser(auth()->user());
     }
 }; ?>
 
