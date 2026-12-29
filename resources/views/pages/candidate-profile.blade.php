@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\CandidateProfile\UpdateCandidateProfile;
 use App\Services\Resume\ReplaceResumeService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -35,7 +36,7 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         $this->resume_text = $user->resume_text ?? '';
     }
 
-    public function save(ReplaceResumeService $resumes): void
+    public function save(UpdateCandidateProfile $update): void
     {
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -48,21 +49,10 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         ]);
 
         $user = auth()->user();
-        $profile = [
-            'name' => $data['name'],
-            'city' => $data['city'] ?: null,
-            'contact_details' => $data['contact_details'] ?: null,
-            'experience_summary' => $data['experience_summary'] ?: null,
-            'skills' => $data['skills'] ?: null,
-            'resume_text' => $data['resume_text'] ?: null,
-        ];
-
-        if ($this->resumeUpload) {
-            $resumes->replace($user, $this->resumeUpload, $profile);
-            $user->refresh();
-        } else {
-            $user->forceFill($profile)->save();
-        }
+        $resume = $data['resumeUpload'] ?? null;
+        unset($data['resumeUpload']);
+        $update->execute($user, $data, $resume);
+        $user->refresh();
 
         $this->resumeUpload = null;
         session()->flash('success', 'Candidate profile saved.');

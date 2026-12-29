@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\JobStatus;
+use App\Enums\UserRole;
 use App\Models\User;
+use App\Services\CandidateProfile\UpdateCandidateProfile;
 use App\Services\Resume\ReplaceResumeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class CandidateProfileTest extends TestCase
@@ -187,5 +191,75 @@ class CandidateProfileTest extends TestCase
         $candidate = User::factory()->employee()->create(['resume_path' => 'resumes/missing.pdf']);
 
         $this->actingAs($candidate)->get(route('resumes.download', $candidate))->assertNotFound();
+    }
+
+    /** @return iterable<string, array{bool, array<string, mixed>}> */
+    public static function deniedUpdates(): iterable
+    {
+        foreach ([true, false] as $upload) {
+            $mode = $upload ? 'PDF' : 'text';
+            yield "$mode blocked" => [$upload, ['blocked_at' => '2026-01-01']];
+            yield "$mode unverified" => [$upload, ['email_verified_at' => null]];
+            yield "$mode role changed" => [$upload, ['role' => UserRole::Employer]];
+        }
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[DataProvider('deniedUpdates')]
+    public function test_stale_candidate_cannot_change_profile(bool $upload, array $changes): void
+    {
+        $disk = Storage::fake('local');
+        $disk->put('resumes/original.pdf', 'original');
+        $candidate = User::factory()->employee()->create(['resume_path' => 'resumes/original.pdf']);
+        $candidate->fresh()->forceFill($changes)->save();
+
+        try {
+            app(UpdateCandidateProfile::class)->execute($candidate, ['name' => 'Changed'],
+                $upload ? UploadedFile::fake()->create('new.pdf', 10, 'application/pdf') : null);
+            $this->fail('Expected access to be denied.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $this->assertSame($candidate->name, $candidate->fresh()->name);
+        $this->assertSame('resumes/original.pdf', $candidate->fresh()->resume_path);
+        $this->assertSame(['resumes/original.pdf'], $disk->files('resumes'));
+        $this->assertSame('original', $disk->get('resumes/original.pdf'));
+    }
+
+    public function test_both_modes_apply_only_profile_fields_and_preserve_zero_strings(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->employee()->create(['city' => 'Berlin']);
+        foreach ([null, UploadedFile::fake()->create('new.pdf', 10, 'application/pdf')] as $file) {
+            $name = $file ? 'With PDF' : 'Text only';
+            app(UpdateCandidateProfile::class)->execute($candidate, [
+                'name' => $name, 'city' => '', 'skills' => '0', 'contact_details' => 'Contact',
+                'experience_summary' => 'Experience', 'resume_text' => 'Resume',
+                'role' => 'admin', 'resume_path' => 'resumes/foreign.pdf', 'email' => 'other@example.com',
+            ], $file);
+
+            $current = $candidate->fresh();
+            $this->assertSame([$name, null, '0', 'Contact', 'Experience', 'Resume'], [
+                $current->name, $current->city, $current->skills, $current->contact_details,
+                $current->experience_summary, $current->resume_text,
+            ]);
+            $this->assertSame($candidate->email, $current->email);
+            $this->assertTrue($current->isEmployee());
+            $this->assertNotSame('resumes/foreign.pdf', $current->resume_path);
+            $this->assertSame($file !== null, $current->resume_path !== null);
+        }
+    }
+
+    public function test_oversized_pdf_does_not_save_profile_fields(): void
+    {
+        $disk = Storage::fake('local');
+        $candidate = User::factory()->employee()->create();
+        Livewire::actingAs($candidate)->test('pages::candidate-profile')
+            ->set('name', 'Changed')
+            ->set('resumeUpload', UploadedFile::fake()->create('large.pdf', 5121, 'application/pdf'))
+            ->call('save')->assertHasErrors(['resumeUpload' => 'max']);
+        $this->assertSame($candidate->name, $candidate->fresh()->name);
+        $this->assertSame([], $disk->files('resumes'));
     }
 }
