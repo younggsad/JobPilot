@@ -10,7 +10,7 @@ class JobPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isEmployer() && $user->hasVerifiedEmail() && $user->blocked_at === null;
+        return $user->isActiveEmployer();
     }
 
     public function view(User $user, Job $job): bool
@@ -43,14 +43,13 @@ class JobPolicy
 
     public function manageSavedJobs(User $user): bool
     {
-        return $user->isEmployee() && $user->hasVerifiedEmail() && $user->blocked_at === null;
+        return $user->isActiveEmployee();
     }
 
     public function save(User $user, Job $job): bool
     {
         return $this->manageSavedJobs($user)
-            && $job->status === JobStatus::Published
-            && Job::query()->available()->whereKey($job)->exists();
+            && $job->isPublishedAndAvailable();
     }
 
     public function delete(User $user, Job $job): bool

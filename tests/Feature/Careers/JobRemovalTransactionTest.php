@@ -3,6 +3,7 @@
 namespace Tests\Feature\Careers;
 
 use App\Actions\JobReport\ReviewJobReport;
+use App\Enums\JobReportStatus;
 use App\Enums\JobStatus;
 use App\Models\JobReport;
 use App\Models\User;
@@ -52,7 +53,7 @@ class JobRemovalTransactionTest extends TestCase
 
         $action = new ReviewJobReport;
         try {
-            $action->execute($admin, $reports[0], true, 'Spam');
+            $action->execute($admin, $reports[0], JobReportStatus::Removed, 'Spam');
             $this->fail('Expected the second notification insert to fail.');
         } catch (QueryException $exception) {
             $this->assertStringContainsString('second notification rejected', $exception->getMessage());
@@ -72,7 +73,7 @@ class JobRemovalTransactionTest extends TestCase
         $this->assertDatabaseCount('notifications', 0);
 
         DB::statement('DROP TRIGGER reject_second_notification');
-        $action->execute($admin, $reports[0]->refresh(), true, 'Spam');
+        $action->execute($admin, $reports[0]->refresh(), JobReportStatus::Removed, 'Spam');
 
         $this->assertModelMissing($job);
         $this->assertModelMissing($application);

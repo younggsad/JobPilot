@@ -111,7 +111,22 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     public function isActiveAdmin(): bool
     {
-        return $this->isAdmin() && $this->hasVerifiedEmail() && $this->blocked_at === null;
+        return $this->isAdmin() && $this->hasVerifiedAccess();
+    }
+
+    public function isActiveEmployer(): bool
+    {
+        return $this->isEmployer() && $this->hasVerifiedAccess();
+    }
+
+    public function isActiveEmployee(): bool
+    {
+        return $this->isEmployee() && $this->hasVerifiedAccess();
+    }
+
+    private function hasVerifiedAccess(): bool
+    {
+        return $this->hasVerifiedEmail() && $this->blocked_at === null;
     }
 
     public function isEmployer(): bool

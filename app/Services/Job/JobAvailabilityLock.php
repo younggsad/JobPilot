@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Actions\JobApplication;
+namespace App\Services\Job;
 
 use App\Models\Company;
 use App\Models\Job;
 use App\Models\User;
 
-final class JobApplicationLock
+final class JobAvailabilityLock
 {
-    /** Call inside a transaction after locking the candidate, before locking the application. */
+    /** Call inside a transaction after locking the candidate. */
     public function job(int $id): Job
     {
         $source = Company::query()->whereRelation('jobs', 'job_listings.id', $id)->firstOrFail(['id', 'user_id']);

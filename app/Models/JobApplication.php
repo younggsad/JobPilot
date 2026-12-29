@@ -30,10 +30,7 @@ class JobApplication extends Model
     public function scopeVisible(Builder $query): Builder
     {
         return $query->whereHas('user', fn (Builder $user) => $user->whereNull('blocked_at'))
-            ->whereHas('job', fn (Builder $job) => $job
-                ->whereHas('company', fn (Builder $company) => $company
-                    ->whereNull('blocked_at')
-                    ->whereHas('user', fn (Builder $owner) => $owner->whereNull('blocked_at'))));
+            ->whereHas('job', fn (Builder $job) => $job->available());
     }
 
     protected function casts(): array
