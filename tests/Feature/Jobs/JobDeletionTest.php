@@ -5,9 +5,11 @@ namespace Tests\Feature\Jobs;
 use App\Enums\EmploymentType;
 use App\Enums\JobStatus;
 use App\Enums\WorkplaceType;
+use App\Events\JobListingRemovedByModerator;
+use App\Models\JobReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class JobDeletionTest extends TestCase
@@ -16,7 +18,7 @@ class JobDeletionTest extends TestCase
 
     public function test_owner_can_delete_job(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -27,14 +29,30 @@ class JobDeletionTest extends TestCase
             'description' => 'Develop applications.',
             'employment_type' => 'full_time',
             'workplace_type' => 'remote',
-            'status' => 'draft',
+            'status' => 'published',
         ]);
 
-        Livewire::actingAs($user)
-            ->test('pages::jobs.show', ['job' => $job])
-            ->call('delete')
+        $candidate = User::factory()->employee()->create();
+        $candidate->jobApplications()->create(['job_id' => $job->id, 'cover_letter' => 'Hello']);
+        $candidate->savedJobs()->attach($job);
+        $report = JobReport::query()->create([
+            'user_id' => $candidate->id,
+            'job_id' => $job->id,
+            'job_title' => $job->title,
+            'reason' => 'Misleading information.',
+        ]);
+        Event::fake([JobListingRemovedByModerator::class]);
+
+        $this->actingAs($user)->delete(route('jobs.destroy', $job))
             ->assertRedirect(route('jobs.index'));
 
+        $this->delete(route('jobs.destroy', $job))->assertNotFound();
+        Event::assertNotDispatched(JobListingRemovedByModerator::class);
+        $this->assertDatabaseMissing('job_applications', ['job_id' => $job->id]);
+        $this->assertDatabaseMissing('saved_jobs', ['job_id' => $job->id]);
+        $this->assertDatabaseHas('job_reports', [
+            'id' => $report->id, 'job_id' => null, 'job_title' => $job->title, 'status' => 'pending',
+        ]);
         $this->assertDatabaseMissing('job_listings', [
             'id' => $job->id,
         ]);
@@ -42,8 +60,8 @@ class JobDeletionTest extends TestCase
 
     public function test_user_cannot_delete_another_users_job(): void
     {
-        $owner = User::factory()->create();
-        $anotherUser = User::factory()->create();
+        $owner = User::factory()->employer()->create();
+        $anotherUser = User::factory()->employer()->create();
 
         $company = $owner->companies()->create([
             'name' => 'Private Company',
@@ -58,7 +76,7 @@ class JobDeletionTest extends TestCase
         ]);
 
         $this->actingAs($anotherUser)
-            ->get(route('jobs.show', $job))
+            ->delete(route('jobs.destroy', $job))
             ->assertForbidden();
 
         $this->assertDatabaseHas('job_listings', [
@@ -83,7 +101,7 @@ class JobDeletionTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $this->get(route('jobs.show', $job))
+        $this->delete(route('jobs.destroy', $job))
             ->assertRedirect(route('login'));
 
         $this->assertDatabaseHas('job_listings', [

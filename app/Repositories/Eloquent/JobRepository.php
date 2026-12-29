@@ -2,7 +2,7 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Dto\Job\CreateJobDto;
+use App\Dto\Job\JobData;
 use App\Dto\Job\JobFiltersDto;
 use App\Enums\JobStatus;
 use App\Models\Company;
@@ -13,9 +13,26 @@ use Illuminate\Database\Eloquent\Builder;
 
 class JobRepository implements JobRepositoryInterface
 {
-    public function createDraft(Company $company, CreateJobDto $data): Job
+    public function createDraft(Company $company, JobData $data): Job
     {
         return $company->jobs()->create([
+            ...$this->attributes($data),
+            'status' => JobStatus::Draft,
+        ]);
+    }
+
+    public function update(Job $job, Company $company, JobData $data): Job
+    {
+        $job->company()->associate($company);
+        $job->fill($this->attributes($data))->save();
+
+        return $job;
+    }
+
+    /** @return array<string, mixed> */
+    private function attributes(JobData $data): array
+    {
+        return [
             'title' => $data->title,
             'description' => $data->description,
             'location' => $data->location,
@@ -24,8 +41,7 @@ class JobRepository implements JobRepositoryInterface
             'salary_min' => $data->salaryMin,
             'salary_max' => $data->salaryMax,
             'currency' => $data->currency,
-            'status' => JobStatus::Draft,
-        ]);
+        ];
     }
 
     /** @return LengthAwarePaginator<int, Job> */

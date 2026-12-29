@@ -5,7 +5,7 @@ namespace App\Dto\Job;
 use App\Enums\EmploymentType;
 use App\Enums\WorkplaceType;
 
-final readonly class CreateJobDto
+final readonly class JobData
 {
     public function __construct(
         public int $companyId,

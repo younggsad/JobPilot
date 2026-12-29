@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Jobs;
 
-use App\Dto\Job\CreateJobDto;
+use App\Dto\Job\JobData;
 use App\Enums\EmploymentType;
 use App\Enums\JobStatus;
 use App\Enums\UserRole;
@@ -118,9 +118,9 @@ class CreateJobServiceTest extends TestCase
         }
     }
 
-    private function data(int $companyId): CreateJobDto
+    private function data(int $companyId): JobData
     {
-        return new CreateJobDto(
+        return new JobData(
             companyId: $companyId,
             title: 'PHP Developer',
             description: 'Build APIs.',

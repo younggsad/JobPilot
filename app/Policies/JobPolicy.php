@@ -10,7 +10,7 @@ class JobPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->isEmployer() && $user->hasVerifiedEmail() && $user->blocked_at === null;
     }
 
     public function view(User $user, Job $job): bool
@@ -20,9 +20,7 @@ class JobPolicy
 
     public function create(User $user): bool
     {
-        return $user->isEmployer()
-            && $user->hasVerifiedEmail()
-            && $user->blocked_at === null
+        return $this->viewAny($user)
             && $user->companies()->whereNull('blocked_at')->exists();
     }
 
@@ -33,15 +31,13 @@ class JobPolicy
 
     public function publish(User $user, Job $job): bool
     {
-        return $user->isEmployer()
-            && $job->status === JobStatus::Draft
+        return $job->status === JobStatus::Draft
             && $this->ownsJob($user, $job);
     }
 
     public function close(User $user, Job $job): bool
     {
-        return $user->isEmployer()
-            && $job->status === JobStatus::Published
+        return $job->status === JobStatus::Published
             && $this->ownsJob($user, $job);
     }
 
@@ -60,7 +56,7 @@ class JobPolicy
 
     private function ownsJob(User $user, Job $job): bool
     {
-        return $job->company()
+        return $this->viewAny($user) && $job->company()
             ->where('user_id', $user->id)
             ->whereNull('blocked_at')
             ->exists();

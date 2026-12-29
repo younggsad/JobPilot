@@ -20,7 +20,7 @@ Sanctum упоминается в исходном описании, но не �
 ```text
 app/
   Actions/           Бизнес-операции (заявки работодателей, Fortify)
-  Dto/               Типизированные данные для создания вакансии
+  Dto/               Данные создания, редактирования и фильтрации вакансий
   Enums/             Роли, статусы и типы вакансий
   Http/Middleware/   Проверка роли
   Models/            Eloquent-модели
@@ -72,7 +72,9 @@ erDiagram
 
 `jobs` — служебная таблица Laravel для очереди, вакансии хранятся в `job_listings`.
 
-При GET /jobs/create CreateJobController проверяет доступ и передаёт Blade-форме доступные компании работодателя. При POST /jobs StoreJobRequest нормализует поля, применяет JobListingValidation и формирует CreateJobDto. В транзакции CreateJobService загружает пользователя по ID с lockForUpdate(), один раз проверяет его актуальные права через JobPolicy и блокирует строку выбранной незаблокированной компании владельца. JobRepository создаёт черновик через связь компании. После успешного сохранения контроллер перенаправляет на jobs.index. Редактирование остаётся на Livewire и использует общие поля x-jobs.form-fields.
+При GET /jobs/create JobController проверяет доступ и передаёт Blade-форме доступные компании работодателя. При POST /jobs StoreJobRequest нормализует поля, применяет JobListingValidation и формирует JobData. В транзакции CreateJobService загружает пользователя по ID с lockForUpdate(), один раз проверяет его актуальные права через JobPolicy и блокирует строку выбранной незаблокированной компании владельца. JobRepository создаёт черновик через связь компании. После успешного сохранения контроллер перенаправляет на jobs.index. GET /jobs/{job}/edit использует JobController и общую Blade-форму. PUT/PATCH /jobs/{job} принимает UpdateJobRequest. Общий JobListingRequest нормализует форму и собирает JobData. Исходный ID компании используется только для проверки конфликта. UpdateJobService блокирует пользователя, компании и вакансию, проверяет права и статус и вызывает JobRepository::update в транзакции. Оба метода записи используют общий список полей attributes().
+
+Список работодателя загружает EmployerJobsQuery с пагинацией по 20 вакансий и сортировкой created_at DESC, id DESC. JobController обслуживает resource-маршруты. PublishJobController и CloseJobController принимают PATCH. PublishJobService, CloseJobService и DeleteJobService используют JobLifecycleLock в транзакции. Проверка Policy выполняется после блокировки пользователя, компании и вакансии. Удаление владельцем сохраняет прежние каскады без события модератора.
 
 ## Маршруты и доступ
 

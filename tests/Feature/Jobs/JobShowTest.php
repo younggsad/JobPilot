@@ -4,7 +4,6 @@ namespace Tests\Feature\Jobs;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class JobShowTest extends TestCase
@@ -33,6 +32,10 @@ class JobShowTest extends TestCase
             ->assertSee($job->title)
             ->assertSee($job->description)
             ->assertSee('Salary not specified')
+            ->assertSee(route('jobs.publish', $job))
+            ->assertSee(route('jobs.edit', $job))
+            ->assertSee('Delete job?')
+            ->assertSee('Cancel')
             ->assertSee($company->name);
     }
 
@@ -56,7 +59,7 @@ class JobShowTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_closing_job_dismisses_confirmation_modal(): void
+    public function test_closing_job_redirects_to_card_without_close_confirmation(): void
     {
         $user = User::factory()->employer()->create();
         $company = $user->companies()->create(['name' => 'Acme Corporation']);
@@ -68,10 +71,18 @@ class JobShowTest extends TestCase
             'status' => 'published',
         ]);
 
-        Livewire::actingAs($user)
-            ->test('pages::jobs.show', ['job' => $job])
-            ->call('close')
-            ->assertDispatched('modal-close', name: 'close-job');
+        $this->actingAs($user)->get(route('jobs.show', $job))
+            ->assertOk()
+            ->assertSee('Close job?')
+            ->assertSee('Cancel')
+            ->assertSee(route('jobs.close', $job))
+            ->assertDontSee(route('jobs.publish', $job));
+
+        $this->patch(route('jobs.close', $job))->assertRedirect(route('jobs.show', $job));
+        $this->get(route('jobs.show', $job))
+            ->assertOk()
+            ->assertDontSee(route('jobs.close', $job))
+            ->assertDontSee(route('jobs.publish', $job));
 
         $this->assertDatabaseHas('job_listings', ['id' => $job->id, 'status' => 'closed']);
     }

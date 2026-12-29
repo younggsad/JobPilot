@@ -2,16 +2,16 @@
 
 namespace Tests\Unit;
 
-use App\Dto\Job\CreateJobDto;
+use App\Dto\Job\JobData;
 use App\Enums\EmploymentType;
 use App\Enums\WorkplaceType;
 use PHPUnit\Framework\TestCase;
 
-class CreateJobDtoTest extends TestCase
+class JobDataTest extends TestCase
 {
     public function test_it_maps_only_job_fields_and_converts_validated_values_to_their_types(): void
     {
-        $dto = CreateJobDto::fromValidated([
+        $dto = JobData::fromValidated([
             'company_id' => '42',
             'title' => 'PHP Developer',
             'description' => 'Build APIs.',
@@ -43,7 +43,7 @@ class CreateJobDtoTest extends TestCase
 
     public function test_zero_salary_amounts_remain_integers(): void
     {
-        $dto = CreateJobDto::fromValidated([
+        $dto = JobData::fromValidated([
             'company_id' => 1,
             'title' => 'Intern',
             'description' => 'Learn PHP.',
@@ -60,7 +60,7 @@ class CreateJobDtoTest extends TestCase
 
     public function test_unspecified_salary_and_missing_location_remain_null(): void
     {
-        $dto = CreateJobDto::fromValidated([
+        $dto = JobData::fromValidated([
             'company_id' => 1,
             'title' => 'PHP Developer',
             'description' => 'Build APIs.',

@@ -2,7 +2,7 @@
 
 namespace App\Services\Job;
 
-use App\Dto\Job\CreateJobDto;
+use App\Dto\Job\JobData;
 use App\Models\Job;
 use App\Models\User;
 use App\Repositories\Interfaces\JobRepositoryInterface;
@@ -15,7 +15,7 @@ class CreateJobService
         private readonly JobRepositoryInterface $jobs,
     ) {}
 
-    public function execute(User $actor, CreateJobDto $data): Job
+    public function execute(User $actor, JobData $data): Job
     {
         return DB::transaction(function () use ($actor, $data): Job {
             $lockedActor = User::query()->lockForUpdate()->findOrFail($actor->id);
