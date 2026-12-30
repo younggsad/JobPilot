@@ -2,18 +2,11 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class SupportTicketUpdated extends Notification implements ShouldQueue
+class SupportTicketUpdated extends Notification
 {
-    use Queueable;
-
-    public function __construct(public int $ticketId, public string $subject, public bool $answered)
-    {
-        $this->afterCommit();
-    }
+    public function __construct(public int $ticketId, public string $subject, public bool $answered) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array

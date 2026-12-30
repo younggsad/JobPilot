@@ -3,12 +3,51 @@
 namespace Tests\Feature\Jobs;
 
 use App\Models\User;
+use App\Queries\EmployerJobsQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class JobIndexPaginationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_equal_timestamps_have_stable_pages_and_companies_are_eager_loaded(): void
+    {
+        $this->freezeTime();
+        $owner = User::factory()->employer()->create();
+        $jobs = $owner->companies()->create(['name' => 'Acme'])->jobs();
+        $ids = [];
+        foreach (range(1, 21) as $i) {
+            $ids[] = $jobs->create([
+                'title' => "Listing {$i}",
+                'description' => 'Build software.',
+                'employment_type' => 'full_time',
+                'workplace_type' => 'remote',
+            ])->id;
+        }
+
+        $this->actingAs($owner)->get(route('jobs.index'))
+            ->assertOk()->assertViewHas('jobs', fn ($page) => $page->pluck('id')->all() === array_slice(array_reverse($ids), 0, 20));
+        $this->get(route('jobs.index', ['page' => 2]))
+            ->assertOk()->assertViewHas('jobs', fn ($page) => $page->pluck('id')->all() === [$ids[0]]);
+    }
+
+    public function test_listing_companies_do_not_require_per_job_queries(): void
+    {
+        $owner = User::factory()->employer()->create();
+        foreach (['Acme', 'Orbit'] as $name) {
+            $owner->companies()->create(['name' => $name])->jobs()->create([
+                'title' => 'Developer',
+                'description' => 'Build software.',
+                'employment_type' => 'full_time',
+                'workplace_type' => 'remote',
+            ]);
+        }
+
+        $this->expectsDatabaseQueryCount(3);
+        $first = app(EmployerJobsQuery::class)->paginate($owner);
+        $this->assertEqualsCanonicalizing(['Acme', 'Orbit'], $first->pluck('company.name')->all());
+    }
 
     public function test_jobs_page_displays_only_twenty_jobs_per_page(): void
     {

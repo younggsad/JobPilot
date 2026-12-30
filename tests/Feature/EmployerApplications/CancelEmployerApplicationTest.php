@@ -14,6 +14,19 @@ class CancelEmployerApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_losing_verified_access_prevents_cancellation(): void
+    {
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+        $user->fresh()->forceFill(['email_verified_at' => null])->save();
+
+        $this->expectException(HttpException::class);
+        app(CancelEmployerApplication::class)->execute($user, $application);
+    }
+
     public function test_owner_can_cancel_pending_application_once(): void
     {
         $user = User::factory()->employee()->create();

@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Company;
-use Illuminate\Support\Facades\DB;
+use App\Services\Admin\SetCompanyBlockedService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -17,28 +17,9 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         $this->company = $company->load('user');
     }
 
-    public function toggleBlock(): void
+    public function setBlocked(bool $blocked, SetCompanyBlockedService $service): void
     {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function (): void {
-            $company = Company::query()->lockForUpdate()->findOrFail($this->company->id);
-            $company->forceFill(['blocked_at' => $company->blocked_at ? null : now()])->save();
-            $this->company = $company->load('user');
-        });
-    }
-
-    public function delete(): void
-    {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function (): void {
-            $company = Company::query()->lockForUpdate()->findOrFail($this->company->id);
-            $company->jobs()->delete();
-            $company->delete();
-        });
-
-        $this->redirectRoute('admin.companies.index', navigate: true);
+        $this->company = $service->execute(auth()->user(), $this->company, $blocked)->load('user');
     }
 }; ?>
 
@@ -50,7 +31,10 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         <flux:text>Status: {{ $company->blocked_at ? 'Blocked' : 'Active' }}</flux:text>
         <flux:text>{{ $company->description }}</flux:text>
         <div class="flex flex-wrap gap-3">
-            <flux:button wire:click="toggleBlock" :variant="$company->blocked_at ? 'primary' : 'danger'">
+            <flux:button
+                wire:click="setBlocked({{ $company->blocked_at ? 'false' : 'true' }})"
+                :variant="$company->blocked_at ? 'primary' : 'danger'"
+            >
                 {{ $company->blocked_at ? 'Unblock company' : 'Block company' }}
             </flux:button>
             <flux:modal.trigger name="delete-admin-company">
@@ -63,6 +47,10 @@ new #[Layout('layouts.app'), Title('Company Details')] class extends Component
         title="Delete company?"
         description="This permanently deletes its jobs and applications."
     >
-        <flux:button variant="danger" wire:click="delete">Delete company</flux:button>
+        <form method="POST" action="{{ route('admin.companies.destroy', $company) }}">
+            @csrf
+            @method('DELETE')
+            <flux:button variant="danger" type="submit">Delete company</flux:button>
+        </form>
     </x-modals.confirm-delete>
 </div>

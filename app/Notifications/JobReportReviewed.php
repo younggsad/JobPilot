@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\JobReportStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -28,7 +29,7 @@ class JobReportReviewed extends Notification implements ShouldQueue
             'job_title' => $this->jobTitle,
             'result' => $this->result,
             'reason' => $this->reason,
-            'message' => $this->result === 'removed'
+            'message' => $this->result === JobReportStatus::Removed->value
                 ? 'Your report about '.$this->jobTitle.' was accepted. The job was removed. Reason: '.$this->reason
                 : 'Your report about '.$this->jobTitle.' was rejected. Reason: '.$this->reason,
         ];

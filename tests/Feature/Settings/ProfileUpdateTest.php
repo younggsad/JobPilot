@@ -2,9 +2,14 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Actions\Account\DeleteAccount;
 use App\Models\User;
 use App\Notifications\EmployerApplicationReceived;
+use App\Services\Resume\ReplaceResumeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -115,6 +120,46 @@ class ProfileUpdateTest extends TestCase
         $this->assertSame(0, $user->notifications()->count());
         $this->assertSame(1, $other->notifications()->count());
         $this->assertFalse(auth()->check());
+    }
+
+    public function test_deleting_account_removes_the_pdf_replaced_after_opening_the_modal(): void
+    {
+        $disk = Storage::fake('local');
+        $disk->put('resumes/old.pdf', 'old');
+        $user = User::factory()->employee()->create(['resume_path' => 'resumes/old.pdf']);
+        $modal = Livewire::actingAs($user)->test('pages::settings.delete-user-modal')
+            ->set('password', 'password');
+        (new ReplaceResumeService)->replace($user, UploadedFile::fake()->createWithContent('new.pdf', 'new'));
+        $latest = $user->fresh()->resume_path;
+        $disk->assertExists($latest);
+
+        $modal->call('deleteUser')->assertHasNoErrors()->assertRedirect('/');
+
+        $this->assertModelMissing($user);
+        $disk->assertMissing($latest);
+        $this->assertGuest();
+    }
+
+    public function test_rolling_back_account_deletion_keeps_the_pdf_and_notifications(): void
+    {
+        $disk = Storage::fake('local');
+        $disk->put('resumes/current.pdf', 'current');
+        $user = User::factory()->employee()->create(['resume_path' => 'resumes/current.pdf']);
+        $user->notifyNow(new EmployerApplicationReceived(1, 'Acme'), ['database']);
+
+        DB::beginTransaction();
+        try {
+            (new DeleteAccount)->execute($user);
+            $this->assertModelMissing($user);
+            $this->assertSame(0, $user->notifications()->count());
+            $disk->assertExists('resumes/current.pdf');
+        } finally {
+            DB::rollBack();
+        }
+
+        $restored = User::findOrFail($user->id);
+        $this->assertSame(1, $restored->notifications()->count());
+        $disk->assertExists($restored->resume_path);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void

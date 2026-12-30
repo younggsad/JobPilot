@@ -56,7 +56,9 @@ services:
     depends_on:
       app:
         condition: service_healthy
-    command: php artisan queue:work --tries=3 --timeout=90
+    restart: on-failure
+    stop_grace_period: 75s
+    command: php artisan queue:work --tries=3 --timeout=60
 
 volumes:
   runtime:

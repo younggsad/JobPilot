@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Services\Admin\SetUserBlockedService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -17,16 +17,9 @@ new #[Layout('layouts.app'), Title('User Details')] class extends Component
         $this->user = $user;
     }
 
-    public function toggleBlock(): void
+    public function setBlocked(bool $blocked, SetUserBlockedService $service): void
     {
-        abort_unless(auth()->user()?->isAdmin(), 403);
-
-        DB::transaction(function (): void {
-            $user = User::query()->lockForUpdate()->findOrFail($this->user->id);
-            abort_if($user->isAdmin(), 403);
-            $user->forceFill(['blocked_at' => $user->blocked_at ? null : now()])->save();
-            $this->user = $user;
-        });
+        $this->user = $service->execute(auth()->user(), $this->user, $blocked);
     }
 }; ?>
 
@@ -38,7 +31,10 @@ new #[Layout('layouts.app'), Title('User Details')] class extends Component
         <flux:text>Role: {{ $user->role->value }}</flux:text>
         <flux:text>Status: {{ $user->blocked_at ? 'Blocked' : 'Active' }}</flux:text>
         @unless ($user->isAdmin())
-            <flux:button wire:click="toggleBlock" :variant="$user->blocked_at ? 'primary' : 'danger'">
+            <flux:button
+                wire:click="setBlocked({{ $user->blocked_at ? 'false' : 'true' }})"
+                :variant="$user->blocked_at ? 'primary' : 'danger'"
+            >
                 {{ $user->blocked_at ? 'Unblock user' : 'Block user' }}
             </flux:button>
         @endunless

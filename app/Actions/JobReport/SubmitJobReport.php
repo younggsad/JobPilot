@@ -2,29 +2,33 @@
 
 namespace App\Actions\JobReport;
 
-use App\Enums\JobStatus;
+use App\Enums\JobReportStatus;
 use App\Models\Job;
 use App\Models\JobReport;
 use App\Models\User;
+use App\Services\Job\JobAvailabilityLock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SubmitJobReport
 {
+    public function __construct(private readonly JobAvailabilityLock $lock) {}
+
     public function execute(User $user, Job $job, string $reason): void
     {
-        abort_unless($user->isEmployee() && $user->hasVerifiedEmail(), 403);
-
         DB::transaction(function () use ($user, $job, $reason): void {
-            $currentJob = Job::query()->available()->lockForUpdate()->findOrFail($job->id);
-            abort_unless($currentJob->status === JobStatus::Published, 404);
+            $user = User::query()->sharedLock()->findOrFail($user->id);
+            abort_unless($user->isActiveEmployee(), 403);
+
+            $currentJob = $this->lock->job($job->id);
+            abort_unless($currentJob->isPublishedAndAvailable(), 404);
 
             $created = JobReport::query()->insertOrIgnore([
                 'user_id' => $user->id,
                 'job_id' => $currentJob->id,
                 'job_title' => $currentJob->title,
                 'reason' => $reason,
-                'status' => 'pending',
+                'status' => JobReportStatus::Pending->value,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

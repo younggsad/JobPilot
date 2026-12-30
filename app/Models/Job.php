@@ -27,6 +27,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Job extends Model
 {
+    /**
+     * @param  Builder<Job>  $query
+     * @return Builder<Job>
+     */
+    public function scopeAvailableToEmployer(Builder $query, User $owner): Builder
+    {
+        return $query->available()
+            ->whereHas('company', fn (Builder $company) => $company->where('user_id', $owner->id));
+    }
+
     /** @param Builder<Job> $query
      * @return Builder<Job>
      */
@@ -35,6 +45,11 @@ class Job extends Model
         return $query->whereHas('company', fn (Builder $company) => $company
             ->whereNull('blocked_at')
             ->whereHas('user', fn (Builder $owner) => $owner->whereNull('blocked_at')));
+    }
+
+    public function isPublishedAndAvailable(): bool
+    {
+        return self::query()->available()->whereKey($this)->where('status', JobStatus::Published)->exists();
     }
 
     protected $table = 'job_listings';

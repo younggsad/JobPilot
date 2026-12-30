@@ -1,6 +1,7 @@
 <?php
 
-use Illuminate\Support\Facades\Storage;
+use App\Services\CandidateProfile\UpdateCandidateProfile;
+use App\Services\Resume\ReplaceResumeService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -35,7 +36,7 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         $this->resume_text = $user->resume_text ?? '';
     }
 
-    public function save(): void
+    public function save(UpdateCandidateProfile $update): void
     {
         $data = $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -48,36 +49,20 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
         ]);
 
         $user = auth()->user();
-        $oldPath = $user->resume_path;
-        $newPath = $this->resumeUpload?->store('resumes', 'local');
-
-        $user->forceFill([
-            'name' => $data['name'],
-            'city' => $data['city'] ?: null,
-            'contact_details' => $data['contact_details'] ?: null,
-            'experience_summary' => $data['experience_summary'] ?: null,
-            'skills' => $data['skills'] ?: null,
-            'resume_text' => $data['resume_text'] ?: null,
-            'resume_path' => $newPath ?: $oldPath,
-        ])->save();
-
-        if ($newPath && $oldPath) {
-            Storage::disk('local')->delete($oldPath);
-        }
+        $resume = $data['resumeUpload'] ?? null;
+        unset($data['resumeUpload']);
+        $update->execute($user, $data, $resume);
+        $user->refresh();
 
         $this->resumeUpload = null;
         session()->flash('success', 'Candidate profile saved.');
     }
 
-    public function deleteResume(): void
+    public function deleteResume(ReplaceResumeService $resumes): void
     {
         $user = auth()->user();
-        $path = $user->resume_path;
-        $user->forceFill(['resume_path' => null])->save();
-
-        if ($path) {
-            Storage::disk('local')->delete($path);
-        }
+        $resumes->delete($user);
+        $user->refresh();
     }
 }; ?>
 
@@ -100,9 +85,6 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
                 accept=".pdf,application/pdf"
                 label="Resume PDF (up to 5 MB)"
             />
-            @error('resumeUpload')
-                <flux:text color="red">{{ $message }}</flux:text>
-            @enderror
             <flux:button type="submit" variant="primary">Save profile</flux:button>
         </form>
     </x-ui.panel>

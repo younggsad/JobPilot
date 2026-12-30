@@ -1,8 +1,12 @@
 <?php
 
-use App\Models\User;
+use App\Http\Controllers\Web\Companies\CompanyController;
+use App\Http\Controllers\Web\Companies\DestroyAdminCompanyController;
+use App\Http\Controllers\Web\Jobs\CloseJobController;
+use App\Http\Controllers\Web\Jobs\JobController;
+use App\Http\Controllers\Web\Jobs\PublishJobController;
+use App\Http\Controllers\Web\Resumes\DownloadResumeController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome')->name('home');
 
@@ -14,19 +18,7 @@ Route::livewire(
 )->name('careers.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('resumes/{user}', function (User $user) {
-        $viewer = auth()->user();
-        $ownsResume = $viewer->id === $user->id && $viewer->isEmployee();
-        $hasApplication = $viewer->isEmployer() && $user->jobApplications()
-            ->visible()
-            ->whereHas('job.company', fn ($query) => $query->where('user_id', $viewer->id))
-            ->exists();
-
-        abort_unless(($ownsResume || $hasApplication) && $user->resume_path, 404);
-        abort_unless(Storage::disk('local')->exists($user->resume_path), 404);
-
-        return Storage::disk('local')->download($user->resume_path, 'resume.pdf');
-    })->name('resumes.download');
+    Route::get('resumes/{user}', DownloadResumeController::class)->name('resumes.download');
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
     Route::livewire('support', 'pages::support.index')->name('support.index');
     Route::livewire('support/{ticket}', 'pages::support.show')->name('support.show');
@@ -57,6 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::livewire('users', 'pages::admin.users.index')->name('users.index');
             Route::livewire('users/{user}', 'pages::admin.users.show')->name('users.show');
+            Route::delete('companies/{company}', DestroyAdminCompanyController::class)->name('companies.destroy');
             Route::livewire('companies', 'pages::admin.companies.index')->name('companies.index');
             Route::livewire('companies/{company}', 'pages::admin.companies.show')->name('companies.show');
             Route::livewire('job-reports', 'pages::admin.job-reports.index')->name('job-reports.index');
@@ -66,15 +59,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
     Route::middleware('role:employer')->group(function () {
-        Route::livewire('companies', 'pages::companies.index')->name('companies.index');
-        Route::livewire('companies/create', 'pages::companies.create')->name('companies.create');
-        Route::livewire('companies/{company}', 'pages::companies.show')->name('companies.show');
-        Route::livewire('companies/{company}/edit', 'pages::companies.edit')->name('companies.edit');
-
-        Route::livewire('jobs', 'pages::jobs.index')->name('jobs.index');
-        Route::livewire('jobs/create', 'pages::jobs.create')->name('jobs.create');
-        Route::livewire('jobs/{job}', 'pages::jobs.show')->name('jobs.show');
-        Route::livewire('jobs/{job}/edit', 'pages::jobs.edit')->name('jobs.edit');
+        Route::resource('companies', CompanyController::class);
+        Route::resource('jobs', JobController::class);
+        Route::patch('jobs/{job}/publish', PublishJobController::class)->name('jobs.publish');
+        Route::patch('jobs/{job}/close', CloseJobController::class)->name('jobs.close');
 
         Route::livewire(
             'incoming-applications',

@@ -1,9 +1,7 @@
 <?php
 
 use App\Models\SupportTicket;
-use App\Notifications\SupportTicketUpdated;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use App\Services\Support\ReplyToSupportTicket;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -21,19 +19,12 @@ new #[Layout('layouts.app'), Title('Support Request')] class extends Component
         $this->ticket = $ticket->load('user');
     }
 
-    public function answer(): void
+    public function answer(ReplyToSupportTicket $service): void
     {
         abort_unless(auth()->user()->isAdmin(), 403);
         $reply = $this->validate(['reply' => ['required', 'string', 'min:2', 'max:5000']])['reply'];
 
-        DB::transaction(function () use ($reply): void {
-            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($this->ticket->id);
-            if ($ticket->replied_at) {
-                throw ValidationException::withMessages(['reply' => 'This request has already been answered.']);
-            }
-            $ticket->update(['reply' => $reply, 'replied_by' => auth()->id(), 'replied_at' => now()]);
-            $ticket->user->notify(new SupportTicketUpdated($ticket->id, $ticket->subject, true));
-        });
+        $service->execute(auth()->user(), $this->ticket, $reply);
         $this->redirectRoute('admin.support.index', navigate: true);
     }
 }; ?>

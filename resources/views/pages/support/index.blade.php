@@ -1,11 +1,12 @@
 <?php
 
 use App\Models\SupportTicket;
-use App\Models\User;
-use App\Notifications\SupportTicketUpdated;
+use App\Services\Support\CreateSupportTicket;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -14,9 +15,17 @@ new #[Layout('layouts.app'), Title('Support')] class extends Component
 {
     use WithPagination;
 
+    #[Locked]
+    public string $requestId;
+
     public string $subject = '';
 
     public string $message = '';
+
+    public function mount(): void
+    {
+        $this->requestId = (string) Str::uuid();
+    }
 
     #[Computed]
     public function tickets(): LengthAwarePaginator
@@ -24,16 +33,14 @@ new #[Layout('layouts.app'), Title('Support')] class extends Component
         return SupportTicket::query()->where('user_id', auth()->id())->latest()->paginate(10);
     }
 
-    public function submit(): void
+    public function submit(CreateSupportTicket $service): void
     {
         abort_if(auth()->user()->isAdmin(), 403);
         $data = $this->validate([
             'subject' => ['required', 'string', 'min:3', 'max:255'],
             'message' => ['required', 'string', 'min:10', 'max:5000'],
         ]);
-        $ticket = SupportTicket::query()->create($data + ['user_id' => auth()->id()]);
-
-        User::query()->where('role', 'admin')->each(fn (User $admin) => $admin->notify(new SupportTicketUpdated($ticket->id, $ticket->subject, false)));
+        $ticket = $service->execute(auth()->user(), $data['subject'], $data['message'], $this->requestId);
         $this->redirectRoute('support.show', ['ticket' => $ticket], navigate: true);
     }
 }; ?>

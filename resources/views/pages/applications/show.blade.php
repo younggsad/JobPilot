@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\JobApplication;
+use App\Queries\JobApplicationsQuery;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -11,14 +12,15 @@ new #[Layout('layouts.app'), Title('Application Details')] class extends Compone
     #[Locked]
     public JobApplication $application;
 
-    public function mount(JobApplication $application): void
+    public function mount(JobApplication $application, JobApplicationsQuery $query): void
     {
-        $this->application = auth()->user()->jobApplications()
-            ->visible()
-            ->with('job.company')
-            ->findOrFail($application->id);
-
+        $this->application = $query->findOwn(auth()->user(), $application->id);
         $this->authorize('view', $this->application);
+    }
+
+    public function hydrate(JobApplicationsQuery $query): void
+    {
+        $this->application = $query->findOwn(auth()->user(), $this->application->id);
     }
 }; ?>
 

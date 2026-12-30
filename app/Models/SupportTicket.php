@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'subject', 'message', 'reply', 'replied_by', 'replied_at'])]
+#[Fillable(['user_id', 'request_id', 'subject', 'message', 'reply', 'replied_by', 'replied_at'])]
 class SupportTicket extends Model
 {
     protected function casts(): array

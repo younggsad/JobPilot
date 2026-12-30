@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\JobApplication;
+use App\Queries\JobApplicationsQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -12,15 +12,17 @@ new #[Layout('layouts.app'), Title('Incoming Applications')] class extends Compo
 {
     use WithPagination;
 
+    private JobApplicationsQuery $query;
+
+    public function boot(JobApplicationsQuery $query): void
+    {
+        $this->query = $query;
+    }
+
     #[Computed]
     public function applications(): LengthAwarePaginator
     {
-        return JobApplication::query()
-            ->visible()
-            ->whereHas('job.company', fn ($query) => $query->where('user_id', auth()->id()))
-            ->with(['job.company', 'user'])
-            ->latest()
-            ->paginate(10);
+        return $this->query->paginateIncoming(auth()->user());
     }
 }; ?>
 

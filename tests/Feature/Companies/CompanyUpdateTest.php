@@ -4,7 +4,6 @@ namespace Tests\Feature\Companies;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class CompanyUpdateTest extends TestCase
@@ -26,7 +25,7 @@ class CompanyUpdateTest extends TestCase
 
     public function test_guest_cannot_view_edit_company_page(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
@@ -46,13 +45,13 @@ class CompanyUpdateTest extends TestCase
             'description' => 'Old description',
         ]);
 
-        Livewire::actingAs($user)
-            ->test('pages::companies.edit', ['company' => $company])
-            ->set('name', 'Updated Company Name')
-            ->set('website', 'https://new.example.com')
-            ->set('description', 'Updated description')
-            ->call('update')
-            ->assertHasNoErrors()
+        $this->actingAs($user)
+            ->put(route('companies.update', $company), [
+                'name' => 'Updated Company Name',
+                'website' => 'https://new.example.com',
+                'description' => 'Updated description',
+            ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect(route('companies.index'));
 
         $this->assertDatabaseHas('companies', [
@@ -87,9 +86,8 @@ class CompanyUpdateTest extends TestCase
             'name' => 'Private Company',
         ]);
 
-        Livewire::actingAs($anotherUser)
-            ->test('pages::companies.edit', ['company' => $company])
-            ->assertStatus(404);
+        $this->actingAs($anotherUser)
+            ->put(route('companies.update', $company), [])->assertNotFound();
 
         $this->assertDatabaseHas('companies', [
             'id' => $company->id,
@@ -106,13 +104,11 @@ class CompanyUpdateTest extends TestCase
             'name' => 'Acme Corporation',
         ]);
 
-        Livewire::actingAs($user)
-            ->test('pages::companies.edit', ['company' => $company])
-            ->set('name', '')
-            ->call('update')
-            ->assertHasErrors([
-                'name' => 'required',
-            ]);
+        $this->actingAs($user)
+            ->put(route('companies.update', $company), [
+                'name' => '',
+            ])
+            ->assertSessionHasErrors(['name']);
 
         $this->assertDatabaseHas('companies', [
             'id' => $company->id,
@@ -122,24 +118,38 @@ class CompanyUpdateTest extends TestCase
 
     public function test_website_must_be_a_valid_url_when_updating(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->employer()->create();
 
         $company = $user->companies()->create([
             'name' => 'Acme Corporation',
             'website' => 'https://example.com',
         ]);
 
-        Livewire::actingAs($user)
-            ->test('pages::companies.edit', ['company' => $company])
-            ->set('website', 'not-a-url')
-            ->call('update')
-            ->assertHasErrors([
-                'website' => 'url',
-            ]);
+        $this->actingAs($user)
+            ->put(route('companies.update', $company), [
+                'name' => 'Acme Corporation',
+                'website' => 'not-a-url',
+            ])
+            ->assertSessionHasErrors(['website']);
 
         $this->assertDatabaseHas('companies', [
             'id' => $company->id,
             'website' => 'https://example.com',
         ]);
+    }
+
+    public function test_blocked_company_cannot_be_modified_by_owner_or_deleted_through_admin_route(): void
+    {
+        $owner = User::factory()->employer()->create();
+        $company = $owner->companies()->create(['name' => 'Acme']);
+        $company->forceFill(['blocked_at' => now()])->save();
+
+        $this->actingAs($owner)->put(route('companies.update', $company), ['name' => 'Changed'])->assertNotFound();
+        $this->delete(route('companies.destroy', $company))->assertNotFound();
+        $this->delete(route('admin.companies.destroy', $company))->assertForbidden();
+        $this->assertSame('Acme', $company->refresh()->name);
+        $this->actingAs(User::factory()->admin()->create())->delete(route('admin.companies.destroy', $company))
+            ->assertRedirect(route('admin.companies.index'));
+        $this->assertModelMissing($company);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EmployerApplicationStatus;
 use App\Enums\UserRole;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\Resume\ResumeFile;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -48,8 +49,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         static::deleted(function (User $user): void {
             $user->notifications()->delete();
 
-            if ($user->resume_path) {
-                Storage::disk('local')->delete($user->resume_path);
+            $path = $user->resume_path;
+            if ($path) {
+                DB::afterCommit(fn () => ResumeFile::deleteOrQueueRetry($path));
             }
         });
     }
@@ -107,6 +109,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->getAttribute('role') === UserRole::Admin;
     }
 
+    public function isActiveAdmin(): bool
+    {
+        return $this->isAdmin() && $this->hasVerifiedAccess();
+    }
+
+    public function isActiveEmployer(): bool
+    {
+        return $this->isEmployer() && $this->hasVerifiedAccess();
+    }
+
+    public function isActiveEmployee(): bool
+    {
+        return $this->isEmployee() && $this->hasVerifiedAccess();
+    }
+
+    private function hasVerifiedAccess(): bool
+    {
+        return $this->hasVerifiedEmail() && $this->blocked_at === null;
+    }
+
     public function isEmployer(): bool
     {
         return $this->getAttribute('role') === UserRole::Employer;
@@ -122,7 +144,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function canSubmitEmployerApplication(): bool
     {
-        return ! $this->isEmployer()
+        return $this->isEmployee()
+            && $this->blocked_at === null
             && ! $this->employerApplications()
                 ->whereIn('status', [
                     EmployerApplicationStatus::Pending->value,

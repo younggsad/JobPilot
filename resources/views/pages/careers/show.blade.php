@@ -6,8 +6,9 @@ use App\Enums\JobStatus;
 use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\JobReport;
+use App\Services\SavedJob\RemoveSavedJobService;
+use App\Services\SavedJob\SaveJobService;
 use Flux\Flux;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -28,6 +29,11 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
         abort_unless($job->status === JobStatus::Published && Job::query()->available()->whereKey($job)->exists(), 404);
 
         $this->job = $job->load('company');
+    }
+
+    public function hydrate(): void
+    {
+        abort_unless($this->job->isPublishedAndAvailable(), 403);
     }
 
     #[Computed]
@@ -53,6 +59,8 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
 
     public function submitReport(SubmitJobReport $action): void
     {
+        abort_unless(auth()->check(), 403);
+
         $validated = $this->validate([
             'report_reason' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
@@ -63,26 +71,19 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
         Flux::modal('report-job')->close();
     }
 
-    public function saveJob(): void
+    public function saveJob(SaveJobService $service): void
     {
-        $job = Job::query()->available()->findOrFail($this->job->id);
-        $this->authorize('save', $job);
+        $this->authorize('manageSavedJobs', Job::class);
 
-        DB::table('saved_jobs')->insertOrIgnore([
-            'user_id' => auth()->id(),
-            'job_id' => $job->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
+        $service->execute(auth()->user(), $this->job->id);
         unset($this->isSaved);
     }
 
-    public function removeSavedJob(): void
+    public function removeSavedJob(RemoveSavedJobService $service): void
     {
-        abort_unless(auth()->user()?->isEmployee() && auth()->user()->hasVerifiedEmail(), 403);
+        $this->authorize('manageSavedJobs', Job::class);
 
-        auth()->user()->savedJobs()->detach($this->job->id);
+        $service->execute(auth()->user(), $this->job->id);
         unset($this->isSaved);
     }
 

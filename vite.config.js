@@ -29,7 +29,6 @@ export default defineConfig({
             strictPort: true,
             origin: 'http://127.0.0.1:5174',
         }),
-        cors: true,
         watch: {
             ignored: [
                 '**/.agents/**',
