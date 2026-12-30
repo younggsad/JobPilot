@@ -31,6 +31,11 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
         $this->job = $job->load('company');
     }
 
+    public function hydrate(): void
+    {
+        abort_unless($this->job->isPublishedAndAvailable(), 403);
+    }
+
     #[Computed]
     public function existingApplication(): ?JobApplication
     {
@@ -54,6 +59,8 @@ new #[Layout('layouts.guest'), Title('Job Details')] class extends Component
 
     public function submitReport(SubmitJobReport $action): void
     {
+        abort_unless(auth()->check(), 403);
+
         $validated = $this->validate([
             'report_reason' => ['required', 'string', 'min:10', 'max:2000'],
         ]);

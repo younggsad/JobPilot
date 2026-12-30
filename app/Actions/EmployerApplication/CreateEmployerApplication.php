@@ -12,12 +12,12 @@ use Illuminate\Validation\ValidationException;
 
 class CreateEmployerApplication
 {
-    public function execute(User $user, EmployerApplicationData $data): EmployerApplication
+    public function execute(User $user, EmployerApplicationData $data, bool $duringRegistration = false): EmployerApplication
     {
-        return DB::transaction(function () use ($user, $data): EmployerApplication {
+        return DB::transaction(function () use ($user, $data, $duringRegistration): EmployerApplication {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
 
-            if (! $lockedUser->canSubmitEmployerApplication()) {
+            if ((! $duringRegistration && ! $lockedUser->hasVerifiedEmail()) || ! $lockedUser->canSubmitEmployerApplication()) {
                 throw ValidationException::withMessages([
                     'role' => 'You cannot submit a new employer application.',
                 ]);

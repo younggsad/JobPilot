@@ -56,7 +56,7 @@ class ReplaceResumeService
         }
 
         if ($path === null) {
-            DB::afterCommit(fn () => rescue(fn () => ResumeFile::deleteIfUnused($oldPath)));
+            DB::afterCommit(fn () => ResumeFile::deleteOrQueueRetry($oldPath));
 
             return;
         }

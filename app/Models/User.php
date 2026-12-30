@@ -51,7 +51,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
             $path = $user->resume_path;
             if ($path) {
-                DB::afterCommit(fn () => rescue(fn () => ResumeFile::deleteIfUnused($path)));
+                DB::afterCommit(fn () => ResumeFile::deleteOrQueueRetry($path));
             }
         });
     }
