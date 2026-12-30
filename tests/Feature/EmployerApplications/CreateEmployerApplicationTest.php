@@ -9,6 +9,8 @@ use App\Enums\UserRole;
 use App\Models\User;
 use App\Notifications\EmployerApplicationReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Events\JobQueued;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -16,6 +18,38 @@ use Tests\TestCase;
 class CreateEmployerApplicationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_second_queue_write_failure_rolls_back_both_channels_and_application(): void
+    {
+        config(['queue.default' => 'database']);
+        $user = User::factory()->employee()->create();
+        $submit = fn () => app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData('Acme'));
+        $queued = 0;
+        Event::listen(JobQueued::class, function () use (&$queued): void {
+            if (++$queued === 2) {
+                throw new \RuntimeException('Queue unavailable');
+            }
+        });
+
+        try {
+            $submit();
+            $this->fail('The second job should fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Queue unavailable', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('employer_applications', 0);
+        $this->assertDatabaseCount('jobs', 0);
+        $submit();
+        $this->assertDatabaseCount('employer_applications', 1);
+        $this->assertDatabaseCount('jobs', 2);
+    }
+
+    public function test_separate_queue_connection_waits_for_commit(): void
+    {
+        config(['queue.default' => 'database', 'queue.connections.database.connection' => 'other']);
+        $this->assertTrue((new EmployerApplicationReceived(1, 'Acme'))->afterCommit);
+    }
 
     public function test_losing_verified_access_prevents_submission(): void
     {

@@ -3,30 +3,15 @@
 namespace App\Notifications;
 
 use App\Enums\EmployerApplicationStatus;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class EmployerApplicationReceived extends Notification implements ShouldQueue
+class EmployerApplicationReceived extends EmployerApplicationNotification
 {
-    use Queueable;
-
     public function __construct(
         public int $applicationId,
         public string $companyName,
     ) {
-        $this->afterCommit();
-    }
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
+        parent::__construct();
     }
 
     /**
