@@ -2,7 +2,7 @@
 
 ## Этап 21. Подготовка релиза
 
-На момент планирования `main` — `30c1e29`, `develop` — `9f435a4` (PR #55). Проверка `git merge-tree --write-tree --name-only main develop` показала 80 сообщений CONFLICT. Ветки не изменялись. [CI после слияния #55](https://github.com/younggsad/JobPilot/actions/runs/52800651002) на момент проверки был в очереди. Релизная сборка ещё не проверена.
+30 декабря 2026 года опубликован [JobPilot v1.0.0](https://github.com/younggsad/JobPilot/releases/tag/v1.0.0). Аннотированный тег указывает на merge-коммит `436d42c` в `main`. Исходная проверка веток `30c1e29` и `9f435a4` выявила 80 конфликтов. Их причина и решение описаны ниже.
 
 ### 21.1. История веток
 
@@ -62,7 +62,7 @@ Playwright проверил чистый клон `e51d42b` в отдельно�
 
 Перед отправкой ветки проверены изменения относительно `main` (`30c1e29`) и 17 Markdown-файлов. Четыре ссылки в историческом плане ревью привязаны к версии `f3209d9`, где ещё существовали исходные Livewire-компоненты. Локально прошли Pint, Larastan, PHPUnit (389 тестов, 1604 проверки), `npm run build`, `composer validate --strict` и `git diff --check`. Аудиты Composer и npm не выявили известных уязвимостей.
 
-Перед слиянием проверить CI для вершины release PR и выбрать Create a merge commit. Публикация тега и синхронизация веток остаются отдельными шагами.
+[PR #56](https://github.com/younggsad/JobPilot/pull/56) прошёл CI и влит через Create a merge commit. Дерево файлов `436d42c` совпадает с проверенным `79bce00`. На коммите выпуска прошли [GitHub Actions](https://github.com/younggsad/JobPilot/actions/runs/52808832367), локальные `composer ci:check` (389 тестов, 1604 проверки) и `npm run build`. Ветка `release/1.0.0` удалена локально и на GitHub.
 
 ## Этап 20. Эксплуатационная надёжность
 
