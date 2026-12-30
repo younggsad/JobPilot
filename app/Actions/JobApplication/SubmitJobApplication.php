@@ -40,7 +40,7 @@ class SubmitJobApplication
                 'cover_letter' => $validated['cover_letter'],
             ]);
 
-            $lockedJob->company->user->notify(new JobApplicationSubmitted(
+            $lockedJob->company->user->notifyNow(new JobApplicationSubmitted(
                 applicationId: $application->id,
                 jobTitle: $lockedJob->title,
             ));

@@ -24,7 +24,7 @@ final class CreateSupportTicket
             ]);
 
             User::query()->where('role', UserRole::Admin)->eachById(function (User $admin) use ($ticket): void {
-                $admin->notify(new SupportTicketUpdated($ticket->id, $ticket->subject, false));
+                $admin->notifyNow(new SupportTicketUpdated($ticket->id, $ticket->subject, false));
             });
 
             return $ticket;

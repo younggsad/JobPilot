@@ -9,14 +9,47 @@ use App\Services\Support\CreateSupportTicket;
 use App\Services\Support\ReplyToSupportTicket;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class SupportTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_notification_failure_rolls_back_submission_and_allows_clean_retry(): void
+    {
+        config(['queue.default' => 'database']);
+        $employee = User::factory()->employee()->create();
+        User::factory()->admin()->count(2)->create();
+        $submit = fn () => app(CreateSupportTicket::class)->execute($employee, 'Account question', 'Please help with my account.');
+        $sent = 0;
+        Event::listen(NotificationSent::class, function (NotificationSent $event) use (&$sent): void {
+            if ($event->notification instanceof SupportTicketUpdated && ++$sent === 2) {
+                throw new RuntimeException('Notification failed');
+            }
+        });
+
+        try {
+            $submit();
+            $this->fail('Notification failure was expected');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Notification failed', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('support_tickets', 0);
+        $this->assertDatabaseCount('notifications', 0);
+
+        $submit();
+
+        $this->assertDatabaseCount('support_tickets', 1);
+        $this->assertDatabaseCount('notifications', 2);
+        $this->assertDatabaseCount('jobs', 0);
+    }
 
     public function test_support_request_reply_and_access(): void
     {
@@ -65,7 +98,7 @@ class SupportTest extends TestCase
         foreach ($admins as $admin) {
             Notification::assertSentTo($admin, SupportTicketUpdated::class,
                 fn (SupportTicketUpdated $notice) => $notice->ticketId === $ticket->id
-                    && $notice->subject === $ticket->subject && ! $notice->answered && $notice->afterCommit);
+                    && $notice->subject === $ticket->subject && ! $notice->answered);
         }
         Notification::assertCount(2);
 
@@ -78,7 +111,7 @@ class SupportTest extends TestCase
         $this->assertSame($admins[0]->id, $ticket->replied_by);
         $this->assertNotNull($ticket->replied_at);
         Notification::assertSentTo($owner, SupportTicketUpdated::class,
-            fn (SupportTicketUpdated $notice) => $notice->ticketId === $ticket->id && $notice->answered && $notice->afterCommit);
+            fn (SupportTicketUpdated $notice) => $notice->ticketId === $ticket->id && $notice->answered);
         Notification::assertCount(3);
     }
 
@@ -112,7 +145,7 @@ class SupportTest extends TestCase
         Notification::assertCount(1);
     }
 
-    public function test_support_notifications_wait_for_commit_and_are_discarded_on_rollback(): void
+    public function test_support_notifications_are_written_in_the_ticket_transaction(): void
     {
         $admin = User::factory()->admin()->create();
         $owner = User::factory()->employee()->create();
@@ -120,7 +153,7 @@ class SupportTest extends TestCase
         try {
             $ticket = app(CreateSupportTicket::class)->execute($owner, 'Account question', 'Please help with my account.');
             app(ReplyToSupportTicket::class)->execute($admin, $ticket, 'First reply');
-            $this->assertDatabaseCount('notifications', 0);
+            $this->assertDatabaseCount('notifications', 2);
         } finally {
             DB::rollBack();
         }

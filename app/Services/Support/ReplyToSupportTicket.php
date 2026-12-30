@@ -23,7 +23,7 @@ final class ReplyToSupportTicket
             }
 
             $current->update(['reply' => $reply, 'replied_by' => $admin->id, 'replied_at' => now()]);
-            $current->user->notify(new SupportTicketUpdated($current->id, $current->subject, true));
+            $current->user->notifyNow(new SupportTicketUpdated($current->id, $current->subject, true));
         });
     }
 }
