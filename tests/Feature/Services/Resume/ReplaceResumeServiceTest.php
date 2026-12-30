@@ -72,6 +72,22 @@ class ReplaceResumeServiceTest extends TestCase
         $this->assertSame([], Storage::disk('local')->files('resumes'));
     }
 
+    public function test_failed_explicit_deletion_is_retried_after_commit(): void
+    {
+        Queue::fake();
+        $disk = Storage::disk('local');
+        Storage::shouldReceive('disk')->once()->with('local')->andReturnSelf();
+        Storage::shouldReceive('delete')->once()->with('resumes/old.pdf')->andReturn(false);
+
+        $this->service->delete($this->candidate);
+
+        $this->assertNull($this->candidate->fresh()->resume_path);
+        Queue::assertPushed(DeleteReplacedResumeJob::class, fn ($job) => $job->oldPath === 'resumes/old.pdf');
+        Storage::shouldReceive('disk')->with('local')->andReturn($disk);
+        (new DeleteReplacedResumeJob('resumes/old.pdf'))->handle();
+        $disk->assertMissing('resumes/old.pdf');
+    }
+
     public function test_outer_rollback_preserves_the_original_profile_and_file(): void
     {
         DB::beginTransaction();
