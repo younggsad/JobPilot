@@ -85,9 +85,6 @@ new #[Layout('layouts.app'), Title('Candidate Profile')] class extends Component
                 accept=".pdf,application/pdf"
                 label="Resume PDF (up to 5 MB)"
             />
-            @error('resumeUpload')
-                <flux:text color="red">{{ $message }}</flux:text>
-            @enderror
             <flux:button type="submit" variant="primary">Save profile</flux:button>
         </form>
     </x-ui.panel>
