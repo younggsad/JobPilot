@@ -116,10 +116,12 @@ class CandidateProfileTest extends TestCase
         Storage::fake('local');
         $candidate = User::factory()->employee()->create();
 
-        Livewire::actingAs($candidate)->test('pages::candidate-profile')
+        $form = Livewire::actingAs($candidate)->test('pages::candidate-profile')
             ->set('resumeUpload', UploadedFile::fake()->create('resume.txt', 10, 'text/plain'))
             ->call('save')->assertHasErrors(['resumeUpload']);
 
+        $error = $form->errors()->first('resumeUpload');
+        $this->assertSame(1, substr_count(strip_tags($form->html()), $error));
         $this->assertNull($candidate->fresh()->resume_path);
     }
 
