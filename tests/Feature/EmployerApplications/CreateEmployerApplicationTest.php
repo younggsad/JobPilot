@@ -17,6 +17,19 @@ class CreateEmployerApplicationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_losing_verified_access_prevents_submission(): void
+    {
+        $user = User::factory()->employee()->create();
+        $user->fresh()->forceFill(['email_verified_at' => null])->save();
+
+        $this->expectException(ValidationException::class);
+        app(CreateEmployerApplication::class)->execute($user, new EmployerApplicationData(
+            companyName: 'Acme',
+            companyWebsite: null,
+            description: 'Software development company.',
+        ));
+    }
+
     public function test_it_creates_an_employer_application_with_pending_status(): void
     {
         Notification::fake();

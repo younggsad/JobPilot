@@ -13,7 +13,8 @@ class CancelEmployerApplication
     public function execute(User $user, EmployerApplication $application): EmployerApplication
     {
         return DB::transaction(function () use ($user, $application): EmployerApplication {
-            User::query()->lockForUpdate()->findOrFail($user->id);
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($user->isActiveEmployee(), 403);
 
             $lockedApplication = EmployerApplication::query()
                 ->lockForUpdate()

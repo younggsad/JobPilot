@@ -56,7 +56,7 @@ class CreateNewUser implements CreatesNewUsers
             $user->save();
 
             if ($validated['role'] === UserRole::Employer->value) {
-                $this->applications->execute($user, EmployerApplicationData::fromValidated($validated));
+                $this->applications->execute($user, EmployerApplicationData::fromValidated($validated), duringRegistration: true);
             }
 
             return $user;

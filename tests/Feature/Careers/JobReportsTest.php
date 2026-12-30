@@ -249,6 +249,24 @@ class JobReportsTest extends TestCase
         }
     }
 
+    public function test_guest_cannot_report_a_job(): void
+    {
+        Livewire::test('pages::careers.show', ['job' => $this->createJob()])
+            ->set('report_reason', 'Misleading information.')
+            ->call('submitReport')->assertForbidden();
+
+        $this->assertDatabaseCount('job_reports', 0);
+    }
+
+    public function test_closed_job_cannot_be_refreshed_from_an_open_page(): void
+    {
+        $job = $this->createJob();
+        $page = Livewire::test('pages::careers.show', ['job' => $job]);
+        $job->update(['status' => JobStatus::Closed]);
+
+        $page->call('$refresh')->assertForbidden();
+    }
+
     private function createReport(Job $job, User $candidate): JobReport
     {
         return JobReport::query()->create([
