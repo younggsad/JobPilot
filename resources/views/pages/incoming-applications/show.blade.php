@@ -101,7 +101,7 @@ new #[Layout('layouts.app'), Title('Incoming Application')] class extends Compon
             <flux:text class="mt-2 whitespace-pre-wrap">{{ $application->user->skills ?: 'Not provided' }}</flux:text>
         </div>
         <div>
-            <flux:heading size="sm">Resume</flux:heading>
+            <flux:heading size="sm">Resume text</flux:heading>
             <flux:text class="mt-2 whitespace-pre-wrap">{{ $application->user->resume_text ?: 'Not provided' }}</flux:text>
         </div>
         @if ($application->user->resume_path)

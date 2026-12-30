@@ -152,7 +152,10 @@ class CandidateProfileTest extends TestCase
         Storage::disk('local')->put('resumes/candidate.pdf', '%PDF-1.4');
         $candidate->forceFill(['resume_path' => 'resumes/candidate.pdf', 'skills' => 'Laravel'])->save();
 
-        $this->actingAs($owner)->get(route('incoming-applications.show', $application))->assertOk()->assertSee('Laravel');
+        $this->actingAs($owner)->get(route('incoming-applications.show', $application))
+            ->assertOk()
+            ->assertSee('Laravel')
+            ->assertSeeTextInOrder(['Resume text', 'Not provided', 'View resume PDF']);
         $this->get(route('resumes.download', $candidate))->assertOk()->assertDownload('resume.pdf');
         $this->actingAs($stranger)->get(route('resumes.download', $candidate))->assertNotFound();
         $this->get(route('incoming-applications.show', $application))->assertNotFound();
