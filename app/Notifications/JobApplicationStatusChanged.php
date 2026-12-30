@@ -3,21 +3,15 @@
 namespace App\Notifications;
 
 use App\Enums\JobApplicationStatus;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class JobApplicationStatusChanged extends Notification implements ShouldQueue
+class JobApplicationStatusChanged extends Notification
 {
-    use Queueable;
-
     public function __construct(
         public int $applicationId,
         public string $jobTitle,
         public JobApplicationStatus $status,
-    ) {
-        $this->afterCommit();
-    }
+    ) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array

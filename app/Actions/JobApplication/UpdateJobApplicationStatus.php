@@ -46,7 +46,7 @@ class UpdateJobApplicationStatus
             $lockedApplication->save();
 
             $lockedApplication->setRelation('job', $job)->setRelation('user', $candidate);
-            $candidate->notify(new JobApplicationStatusChanged(
+            $candidate->notifyNow(new JobApplicationStatusChanged(
                 applicationId: $lockedApplication->id,
                 jobTitle: $lockedApplication->job->title,
                 status: $nextStatus,
