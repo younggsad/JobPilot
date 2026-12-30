@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\EmployerApplicationReviewed;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -16,6 +17,30 @@ use Tests\TestCase;
 class ReviewEmployerApplicationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_approval_and_both_delivery_jobs_roll_back_together(): void
+    {
+        config(['queue.default' => 'database']);
+        $admin = User::factory()->admin()->create();
+        $user = User::factory()->employee()->create();
+        $application = $user->employerApplications()->create([
+            'company_name' => 'Acme',
+            'status' => EmployerApplicationStatus::Pending,
+        ]);
+
+        DB::beginTransaction();
+        try {
+            app(ReviewEmployerApplication::class)->execute($admin, $application, EmployerApplicationStatus::Approved);
+            $this->assertDatabaseCount('jobs', 2);
+            $this->assertSame(UserRole::Employer, $user->refresh()->role);
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertSame(UserRole::Employee, $user->refresh()->role);
+        $this->assertSame(EmployerApplicationStatus::Pending, $application->refresh()->status);
+    }
 
     public function test_it_approves_an_employer_application(): void
     {
